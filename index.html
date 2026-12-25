@@ -1,4 +1,61 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mud wrestling</title>
-<script>location.replace('net/try.html' + location.hash);</script></head>
-<body><a href="net/try.html">Open the phone test</a></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mud wrestling</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4a2413">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Baloo+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script src="audio/audio.js" defer></script>
+<script src="net/mudnet.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Mud wrestling pit"></canvas>
+<canvas id="lens" aria-hidden="true"></canvas>
+<div id="flash"></div><div id="prints"></div>
+<div class="tell" id="meTell"></div><div class="tell" id="themTell"></div>
+<div id="bubble" role="status"></div>
+<div id="boom" role="status"></div>
+
+<header id="hud" hidden>
+  <div class="side"><b id="meName"></b><span class="pips" id="mePips"><i></i><i></i><i></i></span></div>
+  <div class="side right"><b id="themName"></b><span class="pips" id="themPips"><i></i><i></i><i></i></span></div>
+  <p id="stake" hidden></p>
+</header>
+<p id="lost" hidden></p>
+<p id="status" role="status"></p>
+
+<nav id="moves" hidden>
+  <button class="move" id="move-shove"><span class="ico"></span><b>Shove</b><em>Tap</em><small>beats grab</small></button>
+  <button class="move" id="move-grab"><span class="ico"></span><b>Grab</b><em>Pinch</em><small>beats dodge</small></button>
+  <button class="move" id="move-dodge"><span class="ico"></span><b>Dodge</b><em>Swipe</em><small>beats shove</small></button>
+</nav>
+<div id="labels" hidden><button></button><button></button><button></button></div>
+
+<section class="screen" id="loading"><p id="loadText">Mixing the mud…</p></section>
+<section class="screen" id="home" hidden>
+  <h1>Mud wrestling</h1>
+  <div class="sheet">
+    <p class="ask">Who are you?</p>
+    <div class="cast">
+      <button class="pick" data-id="clive" aria-pressed="true"><b>Clive</b><span>Alien explorer</span></button>
+      <button class="pick" data-id="thinker" aria-pressed="false"><b>The Thinker</b><span>Chocolate philosopher</span></button>
+    </div>
+    <button class="big" id="play">Play with two phones</button>
+    <button class="plain" id="practice">Practice against the computer</button>
+  </div>
+</section>
+<section class="screen" id="invite" hidden><div class="sheet"><p id="inviteText"></p><p id="url"></p><button class="big" id="copy">Send the link</button><button class="plain" id="back">Go back</button></div></section>
+<section class="screen low" id="who" hidden><div class="sheet"><p class="ask">You won! What should the giant hands do?</p><button class="big" id="whoMe">Make me mighty</button><button class="big alt" id="whoThem"></button></div></section>
+<section class="screen low" id="result" hidden><div class="sheet"><p class="ask" id="resultTitle"></p><button class="big" id="again">Wrestle again</button></div></section>
+
+<template id="icon-shove"><svg viewBox="0 0 48 48"><path d="M13 45V27c-5-3-7-8-6-11 1-2 4-1 5 2l3 5V7c0-4 5-4 5 0v11V4c0-4 5-4 5 0v14V6c0-4 5-4 5 0v13l1-8c1-4 5-3 5 1v18c0 6-3 9-5 11v4z"/></svg></template>
+<template id="icon-grab"><svg viewBox="0 0 48 48"><path d="M12 45V34c-5-4-7-9-6-14 0-3 4-3 5 0 0-5 1-9 4-9s4 3 4 5c0-4 2-6 4-6s4 2 4 6c1-3 2-4 4-4s4 3 4 6c1-2 2-2 3-2 3 0 3 4 3 8 0 7-3 11-6 13v7zM11 21c2 3 5 4 8 3l-3 4c-3 0-5-3-5-7z"/></svg></template>
+<template id="icon-dodge"><svg viewBox="0 0 48 48"><path d="M26 6 44 22 26 38V28C16 27 9 31 4 40 5 25 13 16 26 16z"/></svg></template>
+<script type="module" src="game.js"></script>
+</body>
+</html>

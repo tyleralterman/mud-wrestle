@@ -1,0 +1,342 @@
+{
+ "sfx": {
+  "shove": [
+   {
+    "file": "shove_1.mp3"
+   },
+   {
+    "file": "shove_2.mp3"
+   },
+   {
+    "file": "shove_3.mp3"
+   }
+  ],
+  "dodge": [
+   {
+    "file": "dodge_1.mp3"
+   },
+   {
+    "file": "dodge_2.mp3"
+   },
+   {
+    "file": "dodge_3.mp3"
+   }
+  ],
+  "grab": [
+   {
+    "file": "grab_1.mp3"
+   },
+   {
+    "file": "grab_2.mp3"
+   },
+   {
+    "file": "grab_3.mp3"
+   }
+  ],
+  "hit_light": [
+   {
+    "file": "hit_light_1.mp3"
+   },
+   {
+    "file": "hit_light_2.mp3"
+   },
+   {
+    "file": "hit_light_3.mp3"
+   }
+  ],
+  "hit_heavy": [
+   {
+    "file": "hit_heavy_1.mp3"
+   },
+   {
+    "file": "hit_heavy_2.mp3"
+   },
+   {
+    "file": "hit_heavy_3.mp3"
+   }
+  ],
+  "slam": [
+   {
+    "file": "slam_1.mp3"
+   },
+   {
+    "file": "slam_2.mp3"
+   }
+  ],
+  "splat": [
+   {
+    "file": "splat_1.mp3"
+   },
+   {
+    "file": "splat_2.mp3"
+   },
+   {
+    "file": "splat_3.mp3"
+   },
+   {
+    "file": "splat_4.mp3"
+   },
+   {
+    "file": "splat_5.mp3"
+   },
+   {
+    "file": "splat_6.mp3"
+   }
+  ],
+  "clash": [
+   {
+    "file": "clash_1.mp3"
+   },
+   {
+    "file": "clash_2.mp3"
+   }
+  ],
+  "clash_double": [
+   {
+    "file": "clash_double_1.mp3"
+   }
+  ],
+  "ko": [
+   {
+    "file": "ko_1.mp3"
+   }
+  ],
+  "whoosh": [
+   {
+    "file": "whoosh_1.mp3"
+   },
+   {
+    "file": "whoosh_2.mp3"
+   },
+   {
+    "file": "whoosh_3.mp3"
+   }
+  ],
+  "lock_in": [
+   {
+    "file": "lock_in_1.mp3"
+   },
+   {
+    "file": "lock_in_2.mp3"
+   }
+  ],
+  "slurp_up": [
+   {
+    "file": "slurp_up_1.mp3"
+   },
+   {
+    "file": "slurp_up_2.mp3"
+   }
+  ],
+  "mudpile": [
+   {
+    "file": "mudpile_1.mp3"
+   },
+   {
+    "file": "mudpile_2.mp3"
+   }
+  ],
+  "round_start": [
+   {
+    "file": "round_start_1.mp3"
+   }
+  ],
+  "win": [
+   {
+    "file": "win_1.mp3"
+   }
+  ],
+  "lose": [
+   {
+    "file": "lose_1.mp3"
+   }
+  ],
+  "hands_arrive": [
+   {
+    "file": "hands_arrive_1.mp3"
+   }
+  ],
+  "remold_squish": [
+   {
+    "file": "remold_squish_1.mp3"
+   },
+   {
+    "file": "remold_squish_2.mp3"
+   },
+   {
+    "file": "remold_squish_3.mp3"
+   },
+   {
+    "file": "remold_squish_4.mp3"
+   }
+  ],
+  "remold_pop": [
+   {
+    "file": "remold_pop_1.mp3"
+   },
+   {
+    "file": "remold_pop_2.mp3"
+   }
+  ],
+  "ui_tap": [
+   {
+    "file": "ui_tap_1.mp3"
+   },
+   {
+    "file": "ui_tap_2.mp3"
+   }
+  ],
+  "heartbeat": [
+   {
+    "file": "heartbeat_1.mp3",
+    "loop": [
+     0.15,
+     1.75
+    ]
+   }
+  ],
+  "ambience": [
+   {
+    "file": "ambience_1.mp3",
+    "loop": [
+     0.15,
+     12.15
+    ]
+   }
+  ]
+ },
+ "voice": {
+  "clive": {
+   "intro": [
+    {
+     "file": "clive_intro_1.mp3",
+     "text": "Wrestle now, explore after!"
+    },
+    {
+     "file": "clive_intro_2.mp3",
+     "text": "Ooh! What's over that hill?"
+    }
+   ],
+   "taunt": [
+    {
+     "file": "clive_taunt_1.mp3",
+     "text": "Winner picks the adventure!"
+    },
+    {
+     "file": "clive_taunt_2.mp3",
+     "text": "You've never even seen the far side of the puddle!"
+    }
+   ],
+   "clash": [
+    {
+     "file": "clive_clash_1.mp3",
+     "text": "Hey! Same idea!"
+    }
+   ],
+   "hit": [
+    {
+     "file": "clive_hit_1.mp3",
+     "text": "Oof! Scenic route!"
+    },
+    {
+     "file": "clive_hit_2.mp3",
+     "text": "Whoa! New angle!"
+    }
+   ],
+   "match_point": [
+    {
+     "file": "clive_match_point_1.mp3",
+     "text": "One more, and we go places."
+    }
+   ],
+   "win": [
+    {
+     "file": "clive_win_1.mp3",
+     "text": "Yes! Everybody, follow me!"
+    },
+    {
+     "file": "clive_win_2.mp3",
+     "text": "To the edge of the map!"
+    }
+   ],
+   "lose": [
+    {
+     "file": "clive_lose_1.mp3",
+     "text": "Aww... but there was a cave."
+    }
+   ],
+   "remold": [
+    {
+     "file": "clive_remold_1.mp3",
+     "text": "Ooh... I've never had one of these before!"
+    }
+   ]
+  },
+  "thinker": {
+   "intro": [
+    {
+     "file": "thinker_intro_1.mp3",
+     "text": "I think... therefore, I slam."
+    },
+    {
+     "file": "thinker_intro_2.mp3",
+     "text": "Does the mud wrestle us?"
+    }
+   ],
+   "taunt": [
+    {
+     "file": "thinker_taunt_1.mp3",
+     "text": "You cannot shove the same mud twice."
+    },
+    {
+     "file": "thinker_taunt_2.mp3",
+     "text": "Know thyself. Then... duck."
+    }
+   ],
+   "clash": [
+    {
+     "file": "thinker_clash_1.mp3",
+     "text": "Ah! We are of one mind."
+    }
+   ],
+   "hit": [
+    {
+     "file": "thinker_hit_1.mp3",
+     "text": "Oof! Suffering... is real."
+    },
+    {
+     "file": "thinker_hit_2.mp3",
+     "text": "Ooh! A strong argument."
+    }
+   ],
+   "match_point": [
+    {
+     "file": "thinker_match_point_1.mp3",
+     "text": "All things end. You... shortly."
+    }
+   ],
+   "win": [
+    {
+     "file": "thinker_win_1.mp3",
+     "text": "The examined life... wins!"
+    },
+    {
+     "file": "thinker_win_2.mp3",
+     "text": "(chuckles) I win. But what is winning?"
+    }
+   ],
+   "lose": [
+    {
+     "file": "thinker_lose_1.mp3",
+     "text": "(sighs) To lose... is also to be mud."
+    }
+   ],
+   "remold": [
+    {
+     "file": "thinker_remold_1.mp3",
+     "text": "If I have a new arm... am I still me?"
+    }
+   ]
+  }
+ }
+}
