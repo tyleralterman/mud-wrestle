@@ -96,3 +96,4 @@ h1 { background-image: var(--clay), linear-gradient(#ffd9b0, #d9713d); }
 #labels button { font-size: 20px; font-weight: 800; }
 #bar { width: 210px; height: 30px; padding: 5px; background: var(--ink); border-radius: 18px 14px 19px 15px; } #bar i { display: block; height: 100%; width: 4%; background: var(--clay), #ffc933; border-radius: 12px 10px 13px 9px; transition: width .2s; }
 @media (max-height: 640px) { .move { min-height: 84px; } #status { bottom: calc(116px + var(--sb)); } }
+#moves, .cast, #labels { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } #moves, #labels { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cast { grid-template-columns: repeat(2, minmax(0, 1fr)); } .move { min-width: 0; }
