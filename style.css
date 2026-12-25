@@ -97,3 +97,12 @@ h1 { background-image: var(--clay), linear-gradient(#ffd9b0, #d9713d); }
 #bar { width: 210px; height: 30px; padding: 5px; background: var(--ink); border-radius: 18px 14px 19px 15px; } #bar i { display: block; height: 100%; width: 4%; background: var(--clay), #ffc933; border-radius: 12px 10px 13px 9px; transition: width .2s; }
 @media (max-height: 640px) { .move { min-height: 84px; } #status { bottom: calc(116px + var(--sb)); } }
 #moves, .cast, #labels { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } #moves, #labels { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cast { grid-template-columns: repeat(2, minmax(0, 1fr)); } .move { min-width: 0; }
+
+#stick, #finder, #wipe { position: fixed; pointer-events: none; }
+#stick { width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 47% 53% 50% 50% / 52% 48% 52% 48%; background: var(--clay) 0 0 / 160px, #7a4226cc; box-shadow: inset 5px 7px 10px #2b120aaa, inset -4px -5px 7px #ffb98a66; }
+#stick i { position: absolute; left: 31px; top: 31px; width: 62px; height: 62px; border-radius: 52% 48% 46% 54%; background: var(--clay) 40px 20px / 150px, var(--cream); box-shadow: inset 3px 4px 5px #fffb, inset -4px -7px 8px #a8733c99, 0 4px 0 var(--ink); }
+#finder { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+#finder i { display: block; width: 100%; height: 100%; background: var(--clay) 0 0 / 120px, linear-gradient(120deg, #ffe07a, #e8971a); clip-path: polygon(50% 2%, 92% 58%, 68% 58%, 66% 96%, 34% 96%, 32% 58%, 8% 58%); }
+#finder { filter: drop-shadow(0 3px 0 var(--ink)) drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)); animation: bob .7s infinite alternate steps(4); } #finder.close { animation-duration: .25s; } @keyframes bob { to { translate: 0 -9px; } }
+#wipe { inset: -10%; background: var(--clay) 0 0 / 230px, #5b321d; clip-path: circle(0 at 50% 50%); transition: clip-path .38s steps(6); z-index: 8; } #wipe.on { clip-path: circle(80% at 50% 50%); }
+#nextButtons { display: grid; gap: 11px; } #nextWait { margin: 0 0 8px; }

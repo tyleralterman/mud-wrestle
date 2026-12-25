@@ -197,10 +197,10 @@
   ],
   "ambience": [
    {
-    "file": "ambience_1.mp3",
+    "file": "ambience_2.mp3",
     "loop": [
      0.15,
-     12.15
+     24.15
     ]
    }
   ]

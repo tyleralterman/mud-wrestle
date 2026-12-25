@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798239274';
-import { Fighter, loadCharacter } from './fighter.js?v=1798239274';
-import { watchGestures } from './gestures.js?v=1798239274';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239274';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798239384';
+import { Fighter, loadCharacter } from './fighter.js?v=1798239384';
+import { watchGestures } from './gestures.js?v=1798239384';
+import { Roam } from './roam.js?v=1798239384';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239384';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -40,8 +41,8 @@ addEventListener('resize', size); size();
 
 /* ---------- state ---------- */
 const F = {};                             // F.me, F.them
-let net = null, score = newMatch(), matchNo = 0, picked = false, theyPicked = false, phase = 'home', queue = [], running = false, mode = 'bot', myCast = 'clive', gen = 0;
-let makeover = null, onMakeover = null, onOffer = null, offered = null, beat = null, nudge = 0;
+let net = null, score = newMatch(), picked = false, theyPicked = false, phase = 'home', queue = [], running = false, mode = 'bot', myCast = 'clive', gen = 0;
+let makeover = null, onMakeover = null, onOffer = null, offered = null, beat = null, nudge = 0, roam = null, lastMove = null;
 
 /* ---------- camera angles: upright phones need a deeper three-quarter view ---------- */
 const VIEW = {
@@ -320,7 +321,7 @@ async function reform(B) { sfx.play('slurp_up', { power: 1 }); await clock.tween
 const partName = id => world.parts.list.find(p => p.id === id)?.name || 'something new';
 async function remold(A, B, my) {
   phase = 'remold'; await reform(B); if (my !== gen) return;
-  const mine = A === F.me, rand = seeded((net.seed || 1) + matchNo * 7919);
+  const mine = A === F.me, rand = seeded((net.seed || 1) + (net.round || 0) * 7919);
   const menu = { self: draw3(fresh(A, 'mighty'), rand), other: draw3(fresh(B, 'silly'), rand) };
   view('hero', A);
   if (mine) {
@@ -350,7 +351,9 @@ async function afterRemold(A, mine) {
   status(''); await clock.wait(1.1); $('resultTitle').textContent = mine ? 'You won!' : `${A.cast.name} won!`;
   if (!mine) say(F.me, 'lose'); view('ready'); F.me.play('Ready', { loop: true }); F.them.play('Ready', { loop: true });
   for (const f of [F.me, F.them]) turn(f, { yaw: f.homeYaw, pitch: 0, roll: 0 }, .3);
-  show('result'); phase = 'result';
+  show('result'); phase = 'result'; const pick = mine || net.local;
+  $('nextButtons').hidden = !pick; $('nextWait').hidden = pick;
+  if (nextGo) { const to = nextGo; nextGo = null; go(to); }
 }
 const fresh = (f, kind) => { const all = world.parts.list.filter(p => p.kind === kind).map(p => p.id), left = all.filter(id => !f.parts.includes(id)); return left.length >= 3 ? left : all; };
 async function present(f, ids) { $('bubble').classList.remove('on'); talk = null; view('hands', f); sfx.play('hands_arrive', { power: 1 }); await clock.wait(.35); world.hands.offer(ids, f.model); await clock.wait(1.1); rig.shake(.5); f.squash(-6); f.play('LookAround', { loop: true }); [...$('labels').children].forEach((b, i) => { b.textContent = partName(ids[i]); }); }
@@ -375,33 +378,64 @@ CAST.clive.taunt = ['I saw a whole swamp on the way down!', 'Follow me! After I 
 /* ---------- start, connect, rematch ---------- */
 async function pump() {
   if (running) return; running = true;
-  while (queue.length && phase !== 'ko' && phase !== 'remold') {
-    if (phase === 'result') { if (picked || queue.length > 1) nextMatch(); else break; }
-    await playRound(queue.shift(), gen);
-  }
+  while (queue.length && phase === 'ready') await playRound(queue.shift(), gen);
   running = false;
 }
-function nextMatch() { score = newMatch(); matchNo++; makeover = offered = null; F.me.setMud(0); F.them.setMud(0); ready(); sfx.play('round_start', { power: .9 }); }
+let nextGo = null;                         // the winner chose before this phone finished its animation
+function go(to) { if (to === 'again') toMatch(); else toRoam(); }
+const wipe = async on => { $('wipe').classList.toggle('on', on); await clock.wait(on ? .42 : .1); };
+async function toRoam() {
+  const my = gen; phase = 'moving'; tight = null; sfx.play('mudpile', { power: .8 }); await wipe(true); if (my !== gen) return;
+  roam?.end(); beat?.stop?.(); beat = null; $('hud').classList.remove('danger');
+  for (const f of [F.me, F.them]) { f.home(); f.setMud(0); f.smooth = true; f.fps = 12; hideParts(f, false); }
+  $('bubble').classList.remove('on'); show('none'); $('finder').hidden = false;
+  roam = new Roam({ el: canvas, F, world, rig, sfx, net, host: net.side === 'host', buzz, onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
+  phase = 'roam'; await wipe(false); boom('EXPLORE!'); status('Drag to walk');
+  await clock.wait(4); if (phase === 'roam' && my === gen) status(`Find ${F.them.cast.name}`);
+  await clock.wait(4); if (phase === 'roam' && my === gen) { status(''); say(F.me, 'intro'); }
+}
+async function bumped() {
+  if (phase !== 'roam') { if (phase === 'result' || phase === 'remold') { onOffer?.(null); onMakeover?.(null); toMatch(); } else if (phase === 'moving') nextGo = 'again'; return; }
+  const my = gen; phase = 'bump'; status(''); roam.over = true;
+  for (const f of [F.me, F.them]) { f.play('Hit'); f.squash(-12); f.lift = 0; }
+  const mid = at(F.me, .5).lerp(at(F.them, .5), .5); clock.freeze(.16); rig.shake(.8); rig.punch(3); flash(.7); world.splat.hit(mid, vec(0, 1), .9); world.splat.lens(.8); sfx.play('clash', { power: 1 }); buzz([40, 20, 60]); boom('BUMP!');
+  await clock.wait(.65); if (my === gen) toMatch();
+}
+async function toMatch() {
+  const my = gen; phase = 'moving'; nextGo = null; status(''); await wipe(true); if (my !== gen) return;
+  roam?.end(); roam = null; score = newMatch(); makeover = offered = null; theyPicked = false; pips();
+  for (const f of [F.me, F.them]) { f.smooth = false; f.home(); f.setMud(0); f.sqGoal = 0; f.play('Ready', { loop: true }); f.lift = 3.2; f.force = true; }
+  show('none'); $('hud').hidden = false; view('ready'); frameBoth(); rig.cut(); await wipe(false);
+  for (const f of [F.them, F.me]) {        // drop into the pit
+    f.sqGoal = .3; sfx.play('whoosh', { power: .6 }); await clock.tween(.3, k => { f.lift = 3.2 * (1 - k); }, ease.in); if (my !== gen) return;
+    f.sqGoal = 0; f.squash(-13); world.splat.crown(at(f, 0)); impact(.6, at(f, .1), vec(0, 1), { sound: 'slam', lens: false }); await clock.wait(.35);
+  }
+  boom('WRESTLE!'); sfx.play('round_start', { power: 1 }); say(rnd([F.me, F.them]), 'taunt'); await clock.wait(.5); if (my !== gen) return;
+  ready(); pump();
+}
 function wire(n) {
   n.on('opponent', o => { if (Number(o.build) > Number(window.BUILD) && goToBuild(String(o.build))) return; if (o.isNew || !F.them) begin(CAST[o.character] ? o.character : other(), n); });
-  n.on('theyPicked', () => { theyPicked = true; if (phase === 'remold' && !n.local) { onOffer?.(null); onMakeover?.(null); } if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status("They're ready!"); } });
+  n.on('theyPicked', () => { theyPicked = true; if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status("They're ready!"); } });
   n.on('reveal', r => { queue.push(r); pump(); });
+  n.on('opponentMove', m => { lastMove = m; roam?.remote(m); });
   n.on('makeover', m => { if (onMakeover) onMakeover(m); else makeover = m; });
-  n.on('message', ({ type, data }) => { if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
+  n.on('message', ({ type, data }) => { if (type === 'bump') return void bumped(); if (type === 'next' && data) { const to = data.to === 'again' ? 'again' : 'roam'; if (phase === 'result' || (phase === 'roam' && to === 'again')) return void go(to); if (phase === 'roam') return; nextGo = to; onOffer?.(null); onMakeover?.(null); return; } if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
   n.on('status', s => { $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
 }
 // After a page reload: run the old rounds through the rules without showing them.
 function restore(history) {
-  let last = null;
+  let last = null, fighting = false;
   for (const { event, data } of history) {
-    if (event === 'reveal') { if (last?.ko) { score = newMatch(); matchNo++; } last = resolve(score, data.me, data.them); score = last.score; }
+    if (event === 'reveal') { last = resolve(score, data.me, data.them); score = last.score; if (last.ko) { fighting = false; last.open = true; } }
+    else if ((event === 'message' || event === 'sent') && (data?.type === 'bump' || data?.type === 'next')) { fighting = data.type === 'bump' || data.data?.to === 'again'; last = null; score = newMatch(); }
     else if (event === 'makeover') for (const [to, id] of [['self', data.self], ['other', data.other]]) {
       const f = (data.by === 'me') === (to === 'self') ? F.me : F.them;
       if (id && world.parts.list.some(p => p.id === id)) { world.parts.attach(f.model, id); f.parts.push(id); }
     }
   }
-  if (last?.ko) { score = newMatch(); matchNo++; }
+  if (last?.open && last.winner === 'me') net.send('next', { to: 'roam' });      // don't leave the other phone waiting for a choice
   for (const f of [F.me, F.them]) f.setMud(.34 * score[f === F.me ? 'them' : 'me']);
+  return fighting;
 }
 async function begin(themId, n) {
   show('loading'); const my = ++gen;
@@ -412,16 +446,13 @@ async function begin(themId, n) {
   F.me = new Fighter(CAST[myCast], a, 'me'); F.them = new Fighter({ ...CAST[themId], tint: themId === myCast ? '#b9c7a0' : undefined }, b, 'them');
   for (const f of [F.me, F.them]) { f.parts = []; scene.add(f.root); f.play('Ready', { loop: true }); }
   $('meName').textContent = 'You'; $('themName').textContent = F.them.cast.name;
-  score = newMatch(); matchNo = 0; queue = []; theyPicked = false; picked = false; pips(); show('none'); $('hud').hidden = false; phase = 'intro';
-  if (n.resumed && n.history?.length) { restore(n.history); ready(); if (n.myPick) { picked = true; $('moves').classList.add('locked'); $('move-' + n.myPick)?.classList.add('on'); status('Waiting…'); } return pump(); }
-  // Entrance: the camera meets each wrestler, then they drop into the pit.
-  for (const f of [F.them, F.me]) { f.lift = 3; }
-  for (const f of [F.them, F.me]) {
-    view('hero', f); rig.cut(); turn(f, { yaw: f.side === 'me' ? .5 : -.5 }, .01); f.sqGoal = .3; sfx.play('whoosh', { power: .6 });
-    await clock.tween(.34, k => { f.lift = 3 * (1 - k); }, ease.in); f.sqGoal = 0; f.squash(-13); world.splat.crown(at(f, 0)); impact(.6, at(f, .1), vec(0, 1), { sound: 'slam', lens: false });
-    boom(f.cast.name.toUpperCase()); say(f, 'intro'); await clock.wait(1.5); if (my !== gen) return; turn(f, { yaw: f.homeYaw }, .3);
+  score = newMatch(); queue = []; theyPicked = false; picked = false; nextGo = lastMove = null; roam?.end(); roam = null;
+  if (n.resumed && n.history?.length && restore(n.history)) {
+    pips(); ready(); frameBoth(); rig.cut();
+    if (n.myPick) { picked = true; $('moves').classList.add('locked'); $('move-' + n.myPick)?.classList.add('on'); status('Waiting…'); }
+    return pump();
   }
-  ready(); boom('WRESTLE!'); sfx.play('round_start', { power: 1 }); pump();
+  toRoam();
 }
 const wake = () => { sfx.unlock().then(() => sfx.play('ambience')); };
 async function start(made) { net = await made;
@@ -439,7 +470,7 @@ $('play').onclick = async () => {
 };
 $('copy').onclick = async () => { try { const r = await net.share(); if (r === 'failed') $('url').textContent = net.shareUrl; else $('inviteText').textContent = 'Waiting for them…'; $('copy').textContent = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Copy the link above' : 'Send the link'; } catch {} };
 $('back').onclick = () => { net?.close?.(); net = null; history.replaceState(null, '', location.pathname); $('play').textContent = 'Play'; show('home'); };
-$('again').onclick = () => { sfx.play('ui_tap', { power: .7 }); nextMatch(); pump(); };
+for (const [id, to] of [['again', 'again'], ['explore', 'roam']]) $(id).onclick = () => { sfx.play('ui_tap', { power: .7 }); net.send('next', { to }); go(to); };
 for (const b of document.querySelectorAll('.pick')) b.onclick = () => { myCast = b.dataset.id; document.querySelectorAll('.pick').forEach(x => x.setAttribute('aria-pressed', x === b)); sfx.unlock(); sfx.play('ui_tap'); poser(); };
 for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).onclick = e => choose(m, e.clientX, e.clientY);
 watchGestures(canvas, {
@@ -455,7 +486,7 @@ function frame(now) {
   if (!window.__manual) requestAnimationFrame(frame);
 }
 function tick(real) {
-  const dt = clock.step(real); F.me?.update(dt); model?.update(dt); F.them?.update(dt); world.update(dt); rig.step(real); drawLens(real);
+  const dt = clock.step(real); F.me?.update(dt); model?.update(dt); F.them?.update(dt); world.update(dt); if (roam && phase === 'roam') roam.update(dt, camera); rig.step(real); drawLens(real);
   if (tight !== null && F.me) frameBoth();
   if (phase === 'home') { const a = Math.sin(clock.t * .3) * .35; rig.to([Math.sin(a) * 3.6, 1, Math.cos(a) * 3.6], [0, tall() ? .02 : .3, 0], 48, 3); }
   if (phase === 'ready' && !picked && clock.t > nudge) { nudge = clock.t + 16; say(F.me, 'wait'); }
@@ -475,7 +506,7 @@ async function poser() {
 }
 async function boot() {
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798239274')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239274')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798239384')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239384')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   world.on('squish', () => { molding?.squash(-9); sfx.play('remold_squish', { power: 1 }); rig.shake(.4); rig.punch(.8); buzz(25); });
   requestAnimationFrame(t => { last = t; frame(t); });
@@ -484,5 +515,5 @@ async function boot() {
   for (const id of ['clive', 'thinker']) { try { await loadCharacter(CAST[id]); poser(); } catch {} }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'result', 'roam'].includes(phase)) checkBuild(); });
-window.mud = { F, clock, rig, tick, get world() { return world; }, get phase() { return phase; }, get score() { return score; }, choose, renderer, scene, camera, get net() { return net; } };
+window.mud = { F, clock, rig, tick, get world() { return world; }, get phase() { return phase; }, get score() { return score; }, get roam() { return roam; }, choose, renderer, scene, camera, get net() { return net; } };
 boot();
