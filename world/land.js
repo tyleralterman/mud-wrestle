@@ -58,7 +58,7 @@ export function createLand({ scene }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); return m;
   }
-  const cellIn = (x, z, o) => Math.abs(x - o.centre[0]) < o.radius + 4 && Math.abs(z - o.centre[1]) < o.radius + 4;
+  const cellIn = (x, z, o) => Math.abs(x - o.centre[0]) < o.radius + 1 && Math.abs(z - o.centre[1]) < o.radius + 1;   // the two sheets overlap, so no gap shows
   sheet(-120, 120, -220, 60, 2, (x, z) => Math.hypot(x, z) > PIT - 1 && !others.some(o => cellIn(x, z, o)), far);
   for (const o of others) { const [x, z] = o.centre, r = o.radius + 4; sheet(x - r, x + r, z - r, z + r, .5, () => true, floorClay); }   // even centres and radii keep the edges on the big sheet's grid
 
