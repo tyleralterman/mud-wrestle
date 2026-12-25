@@ -115,3 +115,4 @@ h1 { background-image: var(--clay), linear-gradient(#ffd9b0, #d9713d); }
 .sign:active { transform: translate(-50%, -100%); scale: 1.06 .9; } .sign.yes { scale: 1.22; } .sign.no { opacity: 0; scale: .6; }
 #signs:not(.idle) .sign:not(.yes):not(.no) { animation: signs 1s infinite alternate steps(5); } @keyframes signs { to { translate: 0 -7px; } }
 #signs:not([hidden]) ~ #status { bottom: calc(34px + var(--sb)); }
+@media (orientation: landscape) { .sign::after { display: none; } }
