@@ -55,6 +55,10 @@ export class Explore {
   close() { if (this.looking) for (const f of [this.F.me, this.F.them]) f.root.scale.setScalar(1); this.looking = false; $('signs').hidden = true; }
   update() {                                 // keep the signs standing over their places
     if (!this.looking) return; const v = this.v ||= new THREE.Vector3(), used = [];
+    if (innerWidth > innerHeight) {          // held sideways there is no room to stack them, so set them in a row, left to right as on the land
+      const row = [...$('signs').children].sort((a, b) => v.set(ZONES[a.dataset.id].centre[0], 1.5, ZONES[a.dataset.id].centre[1]).project(this.camera).x - v.set(ZONES[b.dataset.id].centre[0], 1.5, ZONES[b.dataset.id].centre[1]).project(this.camera).x);
+      return row.forEach((b, i) => { b.style.left = innerWidth / 2 + (i - (row.length - 1) / 2) * Math.min(270, innerWidth / row.length) + 'px'; b.style.top = innerHeight * .36 + 'px'; });
+    }
     for (const b of $('signs').children) {
       const z = ZONES[b.dataset.id], w = b.offsetWidth / 2 + 12, h = b.offsetHeight;
       v.set(z.centre[0], 1.5, z.centre[1]).project(this.camera);
@@ -88,7 +92,7 @@ export class Explore {
         f.yaw = yaw; f.pitch = 1.25 * smooth(r, .02, .2) - smooth(r, .82, 1) * 1.25; f.roll = Math.sin(r * 9 + s * 2.6 + 1.4) * .5 * up + s / Math.abs(s) * smooth(r, .4, .62) * Math.PI * 2; f.sqGoal = .3 * (1 - fan);
       }
       // The camera trails behind and a little above, then drops in for the landing.
-      at.copy(me.pos).lerp(them.pos, .5 * (1 - fan)); const back = mix(7, 3.6, fan) , high = mix(1.5 + up * 1.3, 1.65, fan);
+      at.copy(me.pos).lerp(them.pos, .5 * (1 - smooth(fan, 0, .3))); const back = mix(7, 3.6, fan) , high = mix(1.5 + up * 1.3, 1.65, fan);
       look.copy(at).addScaledVector(dir, 5); look.y -= up * 1.5 * (1 - fan); rig.goal.speed = 7;
       rig.to([at.x - dir.x * back, Math.max(at.y + high, this.ground(at.x - dir.x * back, at.z - dir.z * back) + 1), at.z - dir.z * back], [look.x, look.y + .5, look.z], mix(58 + up * 8, 56, fan), 9); rig.cut();
       world.follow?.(me.pos); if (r > whoosh) { whoosh += .24; sfx.play('whoosh', { power: .7 }); }
