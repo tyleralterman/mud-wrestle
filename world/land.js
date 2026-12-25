@@ -1,6 +1,7 @@
 // The big clay land around the Mud Pit. Plain on purpose until T-Dog picks a look: change COLOURS and the landmark makers.
 // The pit itself (about 17 units round the origin), lights, sky and splats belong to the world module.
 import * as THREE from 'three';
+import { clayMaterial } from './clay3d.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const ZONES = {
@@ -9,7 +10,7 @@ export const ZONES = {
   dunes: { id: 'dunes', name: 'Worm Dunes', centre: [-23, -88], radius: 18, kinds: ['worm'], sign: 14 },
   flats: { id: 'flats', name: 'Giant Flats', centre: [22, -142], radius: 18, kinds: ['longlegs', 'gulp', 'choir', 'beak'], sign: 34 },
 };
-const COLOURS = { land: '#8a4a2a', low: '#6b351d', high: '#b0683c', pit: '#7a4226', swamp: '#6f7a3c', dunes: '#d59a4a', flats: '#a8452c' };
+const COLOURS = { land: '#8a4a2a', low: '#6b351d', high: '#b0683c', pit: '#a65c34', swamp: '#6f7a3c', dunes: '#d59a4a', flats: '#a8452c' };
 const PIT = 17, TAU = Math.PI * 2, step = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
 const others = Object.values(ZONES).filter(z => z.id !== 'pit');
 for (const z of others) { const [x, y] = z.centre, r = z.radius * .5; z.spawns = [[x - r * .8, y + r * .7], [x + r * .8, y + r * .2]]; }
@@ -39,23 +40,8 @@ export function createLand({ scene }) {
   const root = new THREE.Group(); scene.add(root);
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  // Thumbprints pressed into everything, as one repeating normal map.
-  const n = 256, H = new Float32Array(n * n);
-  for (let i = 0; i < 34; i++) {
-    const cx = R() * n, cy = R() * n, r = 16 + R() * 40, a = R() * TAU, k = .5 + R(), ridges = R() < .4;
-    for (let y = -r | 0; y < r; y++) for (let x = -r | 0; x < r; x++) {
-      const q = Math.hypot(x, y * 1.3) / r; if (q > 1) continue; const f = (1 - q * q) ** 2, X = x * Math.cos(a) + y * Math.sin(a), Y = y * Math.cos(a) - x * Math.sin(a);
-      H[((cy + y + n | 0) % n) * n + (cx + x + n | 0) % n] -= f * k * 5 - (ridges ? f * .5 * Math.sin(Math.hypot(X, Y * 1.5 + 9) * 1.2) : 0);
-    }
-  }
-  const px = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const i = y * n + x, dx = H[i] - H[y * n + (x + 1) % n], dy = H[i] - H[((y + 1) % n) * n + x], l = Math.hypot(dx, dy, 1.1);
-    px.set([128 + dx / l * 127, 128 + dy / l * 127, 128 + 1.1 / l * 127, 255], i * 4);
-  }
-  const prints = new THREE.DataTexture(px, n, n); prints.wrapS = prints.wrapT = THREE.RepeatWrapping; prints.magFilter = THREE.LinearFilter; prints.minFilter = THREE.LinearMipmapLinearFilter; prints.generateMipmaps = true; prints.anisotropy = 4; prints.needsUpdate = true;
-  const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, normalMap: prints, normalScale: new THREE.Vector2(.8, .8) });
-  const wet = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .32, clearcoat: .5, clearcoatRoughness: .3, normalMap: prints, normalScale: new THREE.Vector2(.35, .35) });
+  const floorClay = clayMaterial({ vertexColors: true, flat: true, scale: .5, depth: .06, mottle: .7 }), far = clayMaterial({ vertexColors: true, flat: true, scale: .16, depth: .16, mottle: .6 });
+  const clay = clayMaterial({ vertexColors: true, scale: .5, depth: .07 }), wet = clayMaterial({ vertexColors: true, wet: .5, scale: .5, depth: .03 });
 
   const c = new THREE.Color(), c2 = new THREE.Color(), K = Object.fromEntries(Object.entries(COLOURS).map(([k, v]) => [k, new THREE.Color(v)]));
   function tint(x, z, y) {
@@ -65,27 +51,27 @@ export function createLand({ scene }) {
     return c.multiplyScalar(.93 + .1 * Math.sin(x * .9 + Math.sin(z * .7) * 2));
   }
   // A sheet of ground. keep(x, z) leaves out cells, which is how the pit and the finer zone floors get their room.
-  function sheet(x0, x1, z0, z1, cell, keep, uv) {
-    const w = Math.round((x1 - x0) / cell), d = Math.round((z1 - z0) / cell), P = [], C = [], U = [], I = [];
-    for (let j = 0; j <= d; j++) for (let i = 0; i <= w; i++) { const x = x0 + i * cell, z = z0 + j * cell, y = ground(x, z); P.push(x, y, z); tint(x, z, y); C.push(c.r, c.g, c.b); U.push(x / uv, -z / uv); }
+  function sheet(x0, x1, z0, z1, cell, keep, mat) {
+    const w = Math.round((x1 - x0) / cell), d = Math.round((z1 - z0) / cell), P = [], C = [], I = [];
+    for (let j = 0; j <= d; j++) for (let i = 0; i <= w; i++) { const x = x0 + i * cell, z = z0 + j * cell, y = ground(x, z); P.push(x, y, z); tint(x, z, y); C.push(c.r, c.g, c.b); }
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { if (!keep(x0 + (i + .5) * cell, z0 + (j + .5) * cell)) continue; const a = j * (w + 1) + i, b = a + 1, e = a + w + 1, f = e + 1; I.push(a, e, b, b, e, f); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, clay); m.receiveShadow = true; root.add(m); return m;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); return m;
   }
   const cellIn = (x, z, o) => Math.abs(x - o.centre[0]) < o.radius + 4 && Math.abs(z - o.centre[1]) < o.radius + 4;
-  sheet(-120, 120, -220, 60, 2, (x, z) => Math.hypot(x, z) > PIT - 1 && !others.some(o => cellIn(x, z, o)), 9);
-  for (const o of others) { const [x, z] = o.centre, r = o.radius + 4; sheet(x - r, x + r, z - r, z + r, .5, () => true, 3.2); }   // even centres and radii keep the edges on the big sheet's grid
+  sheet(-120, 120, -220, 60, 2, (x, z) => Math.hypot(x, z) > PIT - 1 && !others.some(o => cellIn(x, z, o)), far);
+  for (const o of others) { const [x, z] = o.centre, r = o.radius + 4; sheet(x - r, x + r, z - r, z + r, .5, () => true, floorClay); }   // even centres and radii keep the edges on the big sheet's grid
 
   /* ---------- lumps: every prop is a squashed, dented ball or roll of clay, merged into one mesh per place ---------- */
   const round = g => { g.deleteAttribute('uv'); g.deleteAttribute('normal'); return mergeVertices(g, 1e-3); };
   const ball = round(new THREE.IcosahedronGeometry(1, 4)), bead = round(new THREE.IcosahedronGeometry(1, 2)), roll = round(new THREE.CapsuleGeometry(1, 2, 6, 14)), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
   const bin = {}, solids = Object.fromEntries(Object.keys(ZONES).map(k => [k, []]));
   function lump(where, shape, [x, y, z], [sx, sy, sz], colour, rot = [0, 0, 0], dent = .12) {
-    const b = bin[where] ||= { P: [], C: [], U: [], I: [] }, a = shape.attributes.position, k = R() * 9, base = b.P.length / 3;
+    const b = bin[where] ||= { P: [], C: [], I: [] }, a = shape.attributes.position, k = R() * 9, base = b.P.length / 3;
     M.compose(v.set(x, y, z).clone(), Q.setFromEuler(E.set(...rot)), new THREE.Vector3(sx, sy, sz)); c2.set(colour);
     for (let i = 0; i < a.count; i++) {
       v.fromBufferAttribute(a, i); const q = 1 + dent * (Math.sin(v.x * 3.1 + k) * Math.cos(v.y * 2.7 - k) + .5 * Math.sin(v.z * 5.3 + v.y * 3 + k * 2)), shade = .72 + .28 * step(v.y, -1.2, .5);
-      v.multiplyScalar(q).applyMatrix4(M); b.P.push(v.x, v.y, v.z); b.C.push(c2.r * shade, c2.g * shade, c2.b * shade); b.U.push((v.x + v.z) * .22, (v.y + (v.x - v.z) * .3) * .22);
+      v.multiplyScalar(q).applyMatrix4(M); b.P.push(v.x, v.y, v.z); b.C.push(c2.r * shade, c2.g * shade, c2.b * shade);
     }
     if (shape.index) for (const i of shape.index.array) b.I.push(base + i); else for (let i = 0; i < a.count; i++) b.I.push(base + i);
   }
@@ -120,14 +106,9 @@ export function createLand({ scene }) {
     const s = .8 + R() ** 2 * 3.6; lump('wild', s > 2 ? ball : bead, [x, ground(x, z) + s * .2, z], [s, s * (.5 + R() * .9), s], ['#9c5a33', '#7d4022', '#c07a48'][i % 3], [0, R() * 6, 0], .2);
   }
   for (const [k, b] of Object.entries(bin)) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2)); g.setIndex(b.I); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3)); g.setIndex(b.I); g.computeVertexNormals();
     const m = new THREE.Mesh(g, k === 'pools' ? wet : clay); m.castShadow = k !== 'wild'; m.receiveShadow = true; root.add(m);
   }
 
-  // Clouds: fat clay dollops the flight passes between.
-  const cg = bead.clone(); { const a = cg.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); v.multiplyScalar(1 + .16 * Math.sin(v.x * 4) * Math.cos(v.y * 5 + v.z * 3)); a.setXYZ(i, v.x, v.y, v.z); } cg.computeVertexNormals(); }
-  const clouds = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: '#ffe6c2', roughness: .8 }), 60); clouds.frustumCulled = false;
-  for (let i = 0; i < 12; i++) { const x = (i % 2 ? 1 : -1) * (11 + R() * 30), y = 19 + R() * 9, z = 10 - i * 16; for (let j = 0; j < 5; j++) { const s = 1.4 + R() * 1.8; M.compose(v.set(x + (j - 2) * 1.9, y + R(), z + R() * 2), Q.identity(), new THREE.Vector3(s * 1.2, s * .8, s)); clouds.setMatrixAt(i * 5 + j, M); } }
-  root.add(clouds);
-  return { root, solids, clouds };
+  return { root, solids };
 }
