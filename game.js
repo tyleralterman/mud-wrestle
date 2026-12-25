@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798241220';
-import { Fighter, loadCharacter } from './fighter.js?v=1798241220';
-import { watchGestures } from './gestures.js?v=1798241220';
-import { Roam } from './roam.js?v=1798241220';
-import { Explore } from './explore.js?v=1798241220';
-import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798241220';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798241220';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798243174';
+import { Fighter, loadCharacter } from './fighter.js?v=1798243174';
+import { watchGestures } from './gestures.js?v=1798243174';
+import { Roam } from './roam.js?v=1798243174';
+import { Explore } from './explore.js?v=1798243174';
+import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798243174';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798243174';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -599,7 +599,7 @@ async function poser() {
 async function boot() {
   startClay();
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798241220')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798241220')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798243174')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798243174')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   explore = new Explore({ scene, camera, world, rig, clock, sfx, F, buzz, flash });
   await loadAddons();

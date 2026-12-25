@@ -4,8 +4,8 @@
 //   if you are hit you are a puddle until your partner stands beside you. Both puddles: back to the start.
 // The host phone moves the giant. Each phone decides only whether its own player was hit.
 import * as THREE from 'three';
-import { Giant, KINDS, HOLD, BACK, loadGiant, clamp, smooth, wrap } from './giant.js?v=1798241220';
-import { Dirt } from './dirt.js?v=1798241220';
+import { Giant, KINDS, HOLD, BACK, loadGiant, clamp, smooth, wrap } from './giant.js?v=1798243174';
+import { Dirt } from './dirt.js?v=1798243174';
 
 const HIDE_AFTER = 1.1, RESCUE_NEAR = 1.7, RESCUE_TIME = .8, SAFE_AFTER = 5, ALONE = 25, SOLO = 4, MODES = ['far', 'hunt', 'search', 'fed'];
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
