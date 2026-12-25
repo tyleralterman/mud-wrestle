@@ -4,7 +4,7 @@
 // In style.css an element says what it is made of:
 //   --slab colour of the slab it sits on     --round corner radius    --puff how fat the slab is
 //   --face colour of its letters and icons   --back  darker clay behind loose letters, so they read on any background
-import { clayTile, TILE } from './claytile.js?v=1798240626';
+import { clayTile, TILE } from './claytile.js?v=1798240920';
 
 const DRESS = '.sheet,.move,.big,.plain,.pick,#labels button,#stake,#lost,#bubble,#status,#boom b,#boom span,h1,.ask,.side b,#inviteText,#url,#nextWait,.tell,.pips i,#finder i,#stick,#stick i,#bar,#bar i,.sign,.clay';
 const PAD = 14, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
