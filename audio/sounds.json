@@ -280,13 +280,13 @@
     },
     {
      "file": "thinker_intro_2.mp3",
-     "text": "Does the mud wrestle us?"
+     "text": "My friends... does the mud wrestle us?"
     }
    ],
    "taunt": [
     {
      "file": "thinker_taunt_1.mp3",
-     "text": "You cannot shove the same mud twice."
+     "text": "You cannot shove the same mud twice!"
     },
     {
      "file": "thinker_taunt_2.mp3",

@@ -17,7 +17,7 @@ const CAST = {
     win: ['Onward! To the far swamp!', 'I claim this puddle!'], lose: ['I found the bottom of the puddle!', 'Worth it. Great view of the sky.'],
   },
   thinker: {
-    id: 'thinker', name: 'The Thinker', files: ['characters/chocolate-thinker-game.glb'],
+    id: 'thinker', name: 'Thinker', files: ['characters/chocolate-thinker-game.glb'],
     intro: ['I think, therefore I splat.', 'The unexamined mud is not worth wrestling in.', 'Mud is only earth, dreaming of water.'],
     wait: ['Is not choosing also a choice?', 'Take your time. Time is also mud.', 'What is a shove, really?'],
     clash: ['Two minds. One thought. Ow.', 'We have met the enemy, and it is symmetrical.'], match_point: ['All mud flows toward an ending.'],
@@ -64,7 +64,7 @@ function frameBoth() {
 /* ---------- little UI helpers ---------- */
 function pips() {
   for (const who of ['me', 'them']) [...$(who + 'Pips').children].forEach((p, i) => p.classList.toggle('on', i < score[who]));
-  $('stake').hidden = score.stake < 2; $('stake').textContent = score.stake >= 3 ? 'Next hit wins it all' : 'Next hit counts double';
+  $('stake').hidden = score.stake < 2; $('stake').textContent = score.stake >= 3 ? 'Next hit ×3' : 'Next hit ×2';
 }
 function boom(text, small = '') {
   const b = $('boom'); b.replaceChildren(); const s = document.createElement('b'); s.textContent = text; b.append(s);
@@ -81,7 +81,7 @@ function say(f, moment) {
   talk = { f, t: setTimeout(() => { el.classList.remove('on'); talk = null; }, 1600 + line.length * 45) };
 }
 function status(t) { $('status').textContent = t; $('status').classList.toggle('on', !!t); }
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('hud').hidden = $('moves').hidden = !['', 'result'].includes(id || ''); $('moves').hidden = !!id; }
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('hud').hidden = $('moves').hidden = !['', 'result'].includes(id || ''); $('moves').hidden = !!id; fitMoves(); }
 
 /* ---------- pressed-clay texture for menus and lettering: thumbprints lit from the top left ---------- */
 {
@@ -101,6 +101,17 @@ function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidd
   }
   g.putImageData(im, 0, 0); document.documentElement.style.setProperty('--clay', `url(${c.toDataURL()})`);
 }
+
+/* Move names fill their button, and "beats X" is set to exactly the same width underneath. */
+function fitMoves() {
+  if ($('moves').hidden) return;
+  for (const b of document.querySelectorAll('.move')) {
+    const cs = getComputedStyle(b), w = Math.min(150, b.clientWidth - parseFloat(cs.paddingLeft) * 2), nm = b.querySelector('b'), bt = b.querySelector('small');
+    const size = (el, want, max) => { el.style.fontSize = '20px'; const k = want / el.offsetWidth; el.style.fontSize = Math.min(max, 20 * k) + 'px'; return el.offsetWidth; };
+    size(bt, size(nm, w, 34), 40);
+  }
+}
+addEventListener('resize', fitMoves); document.fonts?.ready.then(fitMoves);
 
 /* ---------- mud on the lens ---------- */
 const lensCtx = $('lens').getContext('2d'); let drips = [];
@@ -226,13 +237,13 @@ async function clash(move) {
   if (move === 'dodge') {
     both.forEach(f => { const d = f.side === 'me' ? -1 : 1; f.play('Dodge'); f.squash(7); steer(f, vec(f.homeX + d * .22, 0, -d * .4), .3, ease.out); clock.tween(.34, (_, r) => { f.lift = Math.sin(r * Math.PI) * .4; }, ease.line); });
     sfx.play('dodge', { power: .9 }); await clock.wait(.34); both.forEach(f => { f.squash(-7); step(f, .7); });
-    sfx.play('splat', { power: .6 }); rig.shake(.3); sfx.play('clash_double', { power: .6 }); boom('Eh?', 'You both dodged nothing');
+    sfx.play('splat', { power: .6 }); rig.shake(.3); sfx.play('clash_double', { power: .6 }); boom('Eh?', stake >= 3 ? 'Next hit ×3' : 'Next hit ×2');
   } else {
     sfx.play('whoosh', { power: 1 });
     both.forEach(f => { f.sqGoal = .3; f.play(move === 'shove' ? 'Shove' : 'Grab', { speed: 1.5 }); turn(f, { pitch: .4 }, .14, ease.in); });
     await Promise.all(both.map(f => steer(f, vec(f.side === 'me' ? -.37 : .37), .17, ease.in)));
     both.forEach(f => { f.sqGoal = 0; f.squash(-13); });
-    impact(.75, vec(0, .55, .1), vec(0, 1), { sound: 'clash_double', stop: .24 }); boom(move === 'shove' ? 'BONK!' : 'TANGLED!', stake >= 3 ? 'Next hit wins it all' : 'Next hit counts double');
+    impact(.75, vec(0, .55, .1), vec(0, 1), { sound: 'clash_double', stop: .24 }); boom(move === 'shove' ? 'BONK!' : 'TANGLED!', stake >= 3 ? 'Next hit ×3' : 'Next hit ×2');
     if (move === 'grab') {               // locked together, spinning
       let n = 0; await clock.tween(.7, (k, r) => { const a = k * Math.PI * 2; both.forEach(f => { const s = f.side === 'me' ? Math.PI : 0; f.pos.set(Math.cos(a + s) * .36, 0, Math.sin(a + s) * .36); f.yaw = facing(f) - a; f.roll = Math.sin(r * 30) * .1; }); if (r * 7 > n) { n++; step(both[n % 2], .4); sfx.play('splat', { power: .4 }); } }, ease.io);
       both.forEach(f => { f.yaw = facing(f); f.roll = 0; }); impact(.5, vec(0, .5), vec(0, 1), { sound: 'hit_heavy', stop: .1, lens: false });
@@ -251,7 +262,7 @@ function ready() {
   const point = Math.max(score.me, score.them) + score.stake >= TO_WIN;
   if (point && !beat) beat = sfx.play('heartbeat'); if (!point) { beat?.stop?.(); beat = null; }
   $('hud').classList.toggle('danger', point);
-  status(theyPicked ? `${F.them.cast.name} is ready. Your move!` : 'Pick your move');
+  status(theyPicked ? "They're ready!" : 'Your move');
   nudge = clock.t + 9;
 }
 function choose(move, x, y) {
@@ -260,7 +271,7 @@ function choose(move, x, y) {
   sfx.play('lock_in', { power: .8 }); buzz(18, true); rig.punch(.5); print(x, y, true);
   F.me.squash(-7); step(F.me, .35); view('tense');
   $('moves').classList.add('locked'); $('move-' + move).classList.add('on');
-  status(theyPicked ? '' : `Waiting for ${F.them.cast.name}…`);
+  status(theyPicked ? '' : 'Waiting…');
 }
 function print(x, y, big) {                 // a clay thumbprint under the finger
   if (x === undefined) return; const p = document.createElement('i'); p.className = 'print' + (big ? ' big' : ''); p.style.left = x + 'px'; p.style.top = y + 'px'; $('prints').append(p); setTimeout(() => p.remove(), 700);
@@ -277,7 +288,7 @@ async function playRound({ me, them }, my) {
     const [A, B, move] = r.winner === 'me' ? [F.me, F.them, me] : [F.them, F.me, them];
     await ({ shove: shoveBeatsGrab, grab: grabBeatsDodge, dodge: dodgeBeatsShove })[move](A, B, r.points / 3);
     if (my !== gen) return;
-    pips(); if (r.points > 1) boom(r.points > 2 ? 'TRIPLE!' : 'DOUBLE!', `${r.points} points`);
+    pips(); if (r.points > 1) boom(r.points > 2 ? 'TRIPLE!' : 'DOUBLE!', `+${r.points}`);
     if (r.ko) return knockout(A, B, my);
     await clock.wait(.25); A.squash(5); step(A, .4);
     await Promise.all([clock.wait(.45).then(() => getUp(B)), reset(A)]);
@@ -288,7 +299,7 @@ async function playRound({ me, them }, my) {
   ready();
 }
 function reveal(me, them) {
-  for (const [f, m] of [['me', me], ['them', them]]) { const e = $(f + 'Tell'); e.replaceChildren($('icon-' + m).content.cloneNode(true)); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+  for (const [f, m] of [['me', me], ['them', them]]) { const e = $(f + 'Tell'); e.replaceChildren($('icon-' + m).content.cloneNode(true)); e.className = 'tell ' + m; void e.offsetWidth; e.classList.add('go'); }
 }
 async function knockout(A, B, my) {
   phase = 'ko'; beat?.stop?.(); beat = null; $('hud').classList.remove('danger');
@@ -313,20 +324,20 @@ async function remold(A, B, my) {
   const menu = { self: draw3(fresh(A, 'mighty'), rand), other: draw3(fresh(B, 'silly'), rand) };
   view('hero', A);
   if (mine) {
-    show('who'); $('whoThem').textContent = `Make ${B.cast.name} silly`;
+    show('who'); $('whoThem').textContent = `Prank ${B.cast.name}`;
     const who = await new Promise(r => { $('whoMe').onclick = () => r('self'); $('whoThem').onclick = () => r('other'); });
     if (my !== gen) return; sfx.play('ui_tap', { power: .7 }); show('none');
     const f = who === 'self' ? A : B, ids = menu[who]; net.send('offer', { who, ids });
-    await present(f, ids); status('Tap a part'); $('labels').hidden = false;
+    await present(f, ids); status('Pick one'); $('labels').hidden = false;
     const i = await pickPart(ids); if (my !== gen) return;
     status(''); $('labels').hidden = true; net.pickMakeover({ self: who === 'self' ? ids[i] : null, other: who === 'other' ? ids[i] : null });
     await makeoverArrives(); if (my !== gen) return;
     await mold(f, i, ids[i]);
   } else {
-    show('none'); status(`${A.cast.name} is choosing…`); B.play('Startled'); 
+    show('none'); status('They\'re choosing…'); B.play('Startled'); 
     if (net.local) { const who = Math.random() < .5 ? 'self' : 'other'; offered = { who, ids: menu[who] }; }
     const o = offered || await new Promise(r => { onOffer = r; }); offered = null; onOffer = null; if (my !== gen) return; if (!o) return afterRemold(A, mine);
-    const f = o.who === 'self' ? A : B; status(f === F.me ? 'Uh oh. You are being remolded…' : `${A.cast.name} is getting stronger…`);
+    const f = o.who === 'self' ? A : B; status(f === F.me ? 'Uh oh…' : 'They\'re upgrading…');
     await present(f, o.ids);
     if (net.local) { await clock.wait(1.2); net.botMakeover(o.ids.map(id => ({ self: o.who === 'self' ? id : null, other: o.who === 'other' ? id : null }))); }
     const m = await makeoverArrives(); if (my !== gen) return;
@@ -336,7 +347,7 @@ async function remold(A, B, my) {
   if (my === gen) await afterRemold(A, mine);
 }
 async function afterRemold(A, mine) {
-  status(''); await clock.wait(1.1); $('resultTitle').textContent = mine ? 'You won the mud' : `${A.cast.name} won the mud`;
+  status(''); await clock.wait(1.1); $('resultTitle').textContent = mine ? 'You won!' : `${A.cast.name} won!`;
   if (!mine) say(F.me, 'lose'); view('ready'); F.me.play('Ready', { loop: true }); F.them.play('Ready', { loop: true });
   for (const f of [F.me, F.them]) turn(f, { yaw: f.homeYaw, pitch: 0, roll: 0 }, .3);
   show('result'); phase = 'result';
@@ -373,11 +384,11 @@ async function pump() {
 function nextMatch() { score = newMatch(); matchNo++; makeover = offered = null; F.me.setMud(0); F.them.setMud(0); ready(); sfx.play('round_start', { power: .9 }); }
 function wire(n) {
   n.on('opponent', o => { if (o.isNew || !F.them) begin(CAST[o.character] ? o.character : other(), n); });
-  n.on('theyPicked', () => { theyPicked = true; if (phase === 'remold' && !n.local) { onOffer?.(null); onMakeover?.(null); } if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status(`${F.them.cast.name} is ready. Your move!`); } });
+  n.on('theyPicked', () => { theyPicked = true; if (phase === 'remold' && !n.local) { onOffer?.(null); onMakeover?.(null); } if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status("They're ready!"); } });
   n.on('reveal', r => { queue.push(r); pump(); });
   n.on('makeover', m => { if (onMakeover) onMakeover(m); else makeover = m; });
   n.on('message', ({ type, data }) => { if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
-  n.on('status', s => { $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'Two people are already wrestling in this pit.' : s === 'replaced' ? 'This match is open in another tab.' : s === 'lost' ? 'Your opponent wandered off. Waiting for them to come back…' : 'Reconnecting…'; });
+  n.on('status', s => { $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
 }
 // After a page reload: run the old rounds through the rules without showing them.
 function restore(history) {
@@ -394,15 +405,15 @@ function restore(history) {
 }
 async function begin(themId, n) {
   show('loading'); const my = ++gen;
-    const got = [0, 0]; const bar = (i, b) => { got[i] = b; $('loadText').textContent = `Sculpting the wrestlers… ${((got[0] + got[1]) / 1e6).toFixed(1)} MB`; };
+    const got = [0, 0]; const bar = (i, b) => { got[i] = b; $('loadBar').style.width = Math.min(100, (got[0] + got[1]) / 39e3) + '%'; };
   const [a, b] = await Promise.all([loadCharacter(CAST[myCast], x => bar(0, x)), loadCharacter(CAST[themId], x => themId !== myCast && bar(1, x))]);
   if (my !== gen) return;
   for (const f of [F.me, F.them, model]) f && scene.remove(f.root); model = null;
   F.me = new Fighter(CAST[myCast], a, 'me'); F.them = new Fighter({ ...CAST[themId], tint: themId === myCast ? '#b9c7a0' : undefined }, b, 'them');
   for (const f of [F.me, F.them]) { f.parts = []; scene.add(f.root); f.play('Ready', { loop: true }); }
-  $('meName').textContent = F.me.cast.name + ' (you)'; $('themName').textContent = F.them.cast.name;
+  $('meName').textContent = 'You'; $('themName').textContent = F.them.cast.name;
   score = newMatch(); matchNo = 0; queue = []; theyPicked = false; picked = false; pips(); show('none'); $('hud').hidden = false; phase = 'intro';
-  if (n.resumed && n.history?.length) { restore(n.history); ready(); if (n.myPick) { picked = true; $('moves').classList.add('locked'); $('move-' + n.myPick)?.classList.add('on'); status(`Waiting for ${F.them.cast.name}…`); } return pump(); }
+  if (n.resumed && n.history?.length) { restore(n.history); ready(); if (n.myPick) { picked = true; $('moves').classList.add('locked'); $('move-' + n.myPick)?.classList.add('on'); status('Waiting…'); } return pump(); }
   // Entrance: the camera meets each wrestler, then they drop into the pit.
   for (const f of [F.them, F.me]) { f.lift = 3; }
   for (const f of [F.them, F.me]) {
@@ -417,15 +428,15 @@ async function start(made) { net = await made; wire(net); return net; }
 $('practice').onclick = () => { wake(); mode = 'bot'; net?.close?.(); start(MudNet.local({ name: 'You', character: myCast }, { opponent: { name: CAST[other()].name, character: other() } })); };
 const other = () => myCast === 'clive' ? 'thinker' : 'clive';
 $('play').onclick = async () => {
-  wake(); const code = MudNet.codeFromUrl?.(); show('invite'); $('inviteText').textContent = 'Finding the mud pit…'; $('copy').hidden = true;
+  wake(); const code = MudNet.codeFromUrl?.(); show('invite'); $('inviteText').textContent = 'Connecting…'; $('copy').hidden = true;
   try {
     net?.close?.(); const me = { name: CAST[myCast].name, character: myCast };
     await start(code ? MudNet.join(code, me) : MudNet.host(me));
-    $('inviteText').textContent = code ? 'Joining the pit…' : 'Send this link to the other player. The match starts when they open it.'; $('copy').hidden = !!code || !net.shareUrl; $('url').textContent = code ? '' : net.shareUrl || '';
-  } catch (e) { console.warn(e); $('inviteText').textContent = "Couldn't connect. Check your internet and try again, or practise on your own."; }
+    $('inviteText').textContent = code ? 'Joining…' : 'Invite your opponent'; $('copy').hidden = !!code || !net.shareUrl; $('url').textContent = '';
+  } catch (e) { console.warn(e); $('inviteText').textContent = "Can't connect. Check your internet."; }
 };
-$('copy').onclick = async () => { try { const r = await net.share(); $('copy').textContent = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Copy the link above' : 'Send the link'; } catch {} };
-$('back').onclick = () => { net?.close?.(); net = null; history.replaceState(null, '', location.pathname); $('play').textContent = 'Play with two phones'; show('home'); };
+$('copy').onclick = async () => { try { const r = await net.share(); if (r === 'failed') $('url').textContent = net.shareUrl; else $('inviteText').textContent = 'Waiting for them…'; $('copy').textContent = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Copy the link above' : 'Send the link'; } catch {} };
+$('back').onclick = () => { net?.close?.(); net = null; history.replaceState(null, '', location.pathname); $('play').textContent = 'Play'; show('home'); };
 $('again').onclick = () => { sfx.play('ui_tap', { power: .7 }); nextMatch(); pump(); };
 for (const b of document.querySelectorAll('.pick')) b.onclick = () => { myCast = b.dataset.id; document.querySelectorAll('.pick').forEach(x => x.setAttribute('aria-pressed', x === b)); sfx.unlock(); sfx.play('ui_tap'); poser(); };
 for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).onclick = e => choose(m, e.clientX, e.clientY);
@@ -467,7 +478,7 @@ async function boot() {
   world.on('squish', () => { molding?.squash(-9); sfx.play('remold_squish', { power: 1 }); rig.shake(.4); rig.punch(.8); buzz(25); });
   requestAnimationFrame(t => { last = t; frame(t); });
   if (window.MUD_SOLO) $('play').hidden = true;
-  show('home'); if (window.MudNet?.codeFromUrl?.()) { $('play').textContent = 'Join the match'; document.querySelector('.pick[data-id=thinker]').click(); }
+  show('home'); if (window.MudNet?.codeFromUrl?.()) { $('play').textContent = 'Join'; document.querySelector('.pick[data-id=thinker]').click(); }
   for (const id of ['clive', 'thinker']) { try { await loadCharacter(CAST[id]); poser(); } catch {} }
 }
 window.mud = { F, clock, rig, tick, get world() { return world; }, get phase() { return phase; }, get score() { return score; }, choose, renderer, scene, camera, get net() { return net; } };

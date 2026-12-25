@@ -1,6 +1,6 @@
 // Plain stand-in arena with the same functions as the real mudworld.js.
 import * as THREE from 'three';
-const N = 72, SIZE = 5.2;
+const N = 72, SIZE = 5.2; let sunFollow = false;
 
 export async function createMudWorld({ scene, camera }) {
   scene.background = new THREE.Color('#e9a35f'); scene.fog = new THREE.Fog('#e9a35f', 6, 15);
@@ -16,9 +16,13 @@ export async function createMudWorld({ scene, camera }) {
   for (let i = 0; i < N * N; i++) { const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z); base[i] = -.03 + .02 * Math.sin(x * 5 + z * 3) * Math.cos(z * 6 - x) + .3 * THREE.MathUtils.smoothstep(r, 1.75, 2.15) * (1 + .3 * Math.sin(Math.atan2(z, x) * 9)); }
   const mud = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#5b321d', roughness: .62, clearcoat: .3, clearcoatRoughness: .38 }));
   mud.receiveShadow = true; scene.add(mud);
-  const ground = new THREE.Mesh(new THREE.RingGeometry(2.2, 16, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7a4226', roughness: 1 })); ground.position.y = .1; scene.add(ground);
+  const land = (x, z) => { const q = Math.hypot(x, z); return .1 + THREE.MathUtils.smoothstep(q, 2.6, 5) * (.16 * Math.sin(x * 1.1 + 1) * Math.cos(z * .9) + .1 * Math.sin(z * 2.1 - x * .7)) + THREE.MathUtils.smoothstep(q, 10, 14) * 1.6; };
+  const plain = new THREE.RingGeometry(2.05, 18, 96, 30).rotateX(-Math.PI / 2); { const a = plain.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, land(a.getX(i), a.getZ(i))); plain.computeVertexNormals(); }
+  const ground = new THREE.Mesh(plain, new THREE.MeshStandardMaterial({ color: '#7a4226', roughness: 1 })); ground.receiveShadow = true; scene.add(ground);
+  const solid = [];
   const lump = new THREE.IcosahedronGeometry(1, 2), rocks = new THREE.InstancedMesh(lump, new THREE.MeshStandardMaterial({ color: '#9c5a33', roughness: 1 }), 40), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-  for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 3.6 + (i % 7) * 1.1, s = .3 + (i * 37 % 10) / 9 * (r / 5); M.compose(new THREE.Vector3(Math.cos(a) * r, .05, Math.sin(a) * r), Q.setFromEuler(E.set(i, i * 2, 0)), new THREE.Vector3(s, s * (.7 + i % 3 * .4), s)); rocks.setMatrixAt(i, M); }
+  for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 3.9 + (i % 7) * 1.15, s = i % 7 > 5 ? 1.1 + (i % 3) * .5 : .22 + (i * 37 % 10) / 9 * .6; solid.push([Math.cos(a) * r, Math.sin(a) * r, s * .92]); M.compose(new THREE.Vector3(Math.cos(a) * r, .05, Math.sin(a) * r), Q.setFromEuler(E.set(i, i * 2, 0)), new THREE.Vector3(s, s * (.7 + i % 3 * .4), s)); rocks.setMatrixAt(i, M); }
+  rocks.castShadow = rocks.receiveShadow = true;
   scene.add(rocks);
   const press = (x, z, r, d, rim = .6) => { for (let i = 0; i < N * N; i++) { const q = Math.hypot(pos.getX(i) - x, pos.getZ(i) - z) / r; if (q < 2) { h[i] -= d * Math.exp(-q * q * 2.4); h[i] += d * rim * Math.exp(-((q - 1.15) ** 2) * 14); vel[i] -= d * 4 * Math.exp(-q * q * 3); } } };
 
@@ -31,7 +35,7 @@ export async function createMudWorld({ scene, camera }) {
 
   const splat = {
     hit(p, d, k = .7) { spray(p, d, 14 + 40 * k, 2 + 3 * k, 2.2 + 2.5 * k, .035 + .04 * k); emit('splat', { power: k }); },
-    stomp(p, k = .5) { press(p.x, p.z, .22 + .2 * k, .06 + .1 * k); spray(tmp.set(p.x, .04, p.z), up, 6 + 18 * k, 1 + 2 * k, 1.6, .03); },
+    stomp(p, k = .5) { press(p.x, p.z, .22 + .2 * k, .06 + .1 * k); spray(tmp.set(p.x, p.y + .04, p.z), up, 6 + 18 * k, 1 + 2 * k, 1.6, .03); },
     slide(p, d) { press(p.x, p.z, .18, .035); spray(tmp.set(p.x, .04, p.z), d, 3, 1.4, 1.2, .028); },
     crown(p) { press(p.x, p.z, .55, .24, .8); for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; spray(tmp.set(p.x + Math.cos(a) * .3, .06, p.z + Math.sin(a) * .3), new THREE.Vector3(Math.cos(a) * .55, 1, Math.sin(a) * .55), 2, 3.6, .7, .06); } emit('splat', { power: 1 }); },
     lens(k = .6) { window.dispatchEvent(new CustomEvent('lens-mud', { detail: k })); },
@@ -74,7 +78,14 @@ export async function createMudWorld({ scene, camera }) {
   const waits = [], right = new THREE.Vector3(); let t = 0;
 
   return {
-    splat, parts, hands, mudY: 0,
+    splat, parts, hands, mudY: 0, spawns: [[-6.2, 3.4], [5.8, -4.2]],
+    setMode(m) { scene.fog.near = m === 'roam' ? 5 : 6; sunFollow = m === 'roam'; if (!sunFollow) { sun.position.set(-2.5, 5, 3.5); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); } },
+    follow(p) { sun.position.set(p.x - 2.5, p.y + 5, p.z + 3.5); sun.target.position.copy(p); sun.target.updateMatrixWorld(); },
+    walk(p, rad = .35) {
+      for (const [x, z, s] of solid) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1e-3, m = s + rad; if (d < m) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
+      const q = Math.hypot(p.x, p.z); if (q > 10.6) { p.x *= 10.6 / q; p.z *= 10.6 / q; }
+      p.y = q > 2.05 ? land(p.x, p.z) : -.03 + .3 * THREE.MathUtils.smoothstep(q, 1.75, 2.15); return p;
+    },
     on(n, f) { (events[n] ||= []).push(f); },
     update(dt) {
       t += dt;
@@ -90,7 +101,7 @@ export async function createMudWorld({ scene, camera }) {
       P.forEach((b, i) => {
         if (b.life > 0) {
           b.life -= dt;
-          if (!b.flat) { b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < .02 && b.v.y < 0) { b.flat = 1; b.p.y = .015; } const l = b.v.length(); Q.setFromUnitVectors(up, tmp.copy(b.v).normalize()); S.set(b.s, b.s * (1 + l * .12), b.s); }
+          if (!b.flat) { b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt); const g = b.p.x * b.p.x + b.p.z * b.p.z > 4.2 ? land(b.p.x, b.p.z) : 0; if (b.p.y < g + .02 && b.v.y < 0) { b.flat = 1; b.p.y = g + .015; } const l = b.v.length(); Q.setFromUnitVectors(up, tmp.copy(b.v).normalize()); S.set(b.s, b.s * (1 + l * .12), b.s); }
           else { Q.identity(); const k = Math.min(1, b.life); S.set(b.s * 1.9 * k, b.s * .3 * k, b.s * 1.9 * k); }
           M.compose(b.p, Q, S);
         } else M.makeScale(0, 0, 0);
