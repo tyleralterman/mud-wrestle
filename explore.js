@@ -11,6 +11,7 @@ export class Explore {
     Object.assign(this, o); this.zones = ZONES; this.zone = ZONES.pit; this.land = createLand(o); this.far = o.camera.far; this.land.root.visible = false;
     this.world.groundAt = null; this.busy = false;
   }
+  get cast() { return [this.F.me, this.F.them].filter(Boolean); }      // one of you, when exploring alone
   get solids() { return this.land.solids[this.zone.id]; }
   ground(x, z) { return Math.hypot(x, z) < 16 ? this.world.walk((this.tmp ||= new THREE.Vector3()).set(x, 0, z), 0).y : ground(x, z); }
   walk(p, r = .35) {
@@ -47,14 +48,15 @@ export class Explore {
       b.onclick = () => { if (this.chosen) return; this.choose(z.id); onPick(z.id); }; box.append(b);
     }
     this.chosen = null; const [x, z] = this.zone.centre;             // two figurines mark where you are
-    for (const [f, s] of [[this.F.me, -1], [this.F.them, 1]]) { f.pos.set(x + s * 2.1, this.ground(x, z), z); f.yaw = Math.PI; f.pitch = f.roll = f.lift = 0; f.smooth = true; f.root.scale.setScalar(4.6); f.play('LookAround', { loop: true }); }
+    for (const f of this.cast) { const s = this.cast.length < 2 ? 0 : f === this.F.me ? -1 : 1; f.pos.set(x + s * 2.1, this.ground(x, z), z); f.yaw = Math.PI; f.pitch = f.roll = f.lift = 0; f.smooth = true; f.root.scale.setScalar(4.6); f.play('LookAround', { loop: true }); }
   }
   view() {                                   // one fixed postcard of the land, so places are always where you left them
     const tall = innerHeight > innerWidth; this.rig.to(tall ? [2, 33, 40] : [2, 26, 34], tall ? [1, 1, -40] : [1, 2, -48], tall ? 58 : 48, 2.6);
   }
   choose(id) { this.chosen = id; for (const b of $('signs').children) b.classList.add(b.dataset.id === id ? 'yes' : 'no'); }
-  close() { if (this.looking) for (const f of [this.F.me, this.F.them]) f.root.scale.setScalar(1); this.looking = false; $('signs').hidden = true; }
+  close() { if (this.looking) for (const f of this.cast) f.root.scale.setScalar(1); this.looking = false; $('signs').hidden = true; }
   update() {                                 // keep the signs standing over their places
+    this.land.update(this.clock.t);
     if (!this.looking) return; const v = this.v ||= new THREE.Vector3(), used = [];
     if (innerWidth > innerHeight) {          // held sideways there is no room to stack them, so set them in a row, left to right as on the land
       const row = [...$('signs').children].sort((a, b) => v.set(ZONES[a.dataset.id].centre[0], 1.5, ZONES[a.dataset.id].centre[1]).project(this.camera).x - v.set(ZONES[b.dataset.id].centre[0], 1.5, ZONES[b.dataset.id].centre[1]).project(this.camera).x);
@@ -73,12 +75,12 @@ export class Explore {
   async travel(to, host, alive = () => true) {
     const { me, them } = this.F, { clock, rig, sfx, world } = this, zone = ZONES[to] || ZONES.pit, i = host ? 0 : 1;
     this.close(); this.busy = true; this.open('roam');
-    const ends = [[me, zone.spawns[i], -.6], [them, zone.spawns[1 - i], .6]], start = new THREE.Vector3(this.zone.centre[0], 0, this.zone.centre[1]);
+    const ends = them ? [[me, zone.spawns[i], -.6], [them, zone.spawns[1 - i], .6]] : [[me, zone.spawns[i], 0]], start = new THREE.Vector3(this.zone.centre[0], 0, this.zone.centre[1]);
     const goal = new THREE.Vector3(zone.centre[0], 0, zone.centre[1]), dir = goal.clone().sub(start).setY(0), dist = Math.max(1, dir.length()); dir.normalize();
     const side = new THREE.Vector3(-dir.z, 0, dir.x), yaw = Math.atan2(dir.x, dir.z), top = 10 + dist * .1, dur = 3 + dist * .017;
     const path = ends.map(([f, [x, z], s]) => { const a = start.clone().addScaledVector(side, s); a.y = this.ground(a.x, a.z); const b = new THREE.Vector3(x, 0, z); b.y = to === 'pit' ? world.walk(b.clone()).y : ground(x, z); f.pos.copy(a); f.yaw = yaw; f.pitch = f.roll = f.lift = 0; f.smooth = true; f.play('Ready', { loop: true }); return { f, a, b, s }; });
     // Behind them, close, while they wind up.
-    const mid = path[0].a.clone().lerp(path[1].a, .5);
+    const mid = path[0].a.clone().lerp(path[path.length - 1].a, .5);
     rig.to([mid.x - dir.x * 4.4, mid.y + 1.5, mid.z - dir.z * 4.4], [mid.x + dir.x * 4, mid.y + 1.5, mid.z + dir.z * 4], 56, 6); rig.cut(); world.follow?.(mid);
     for (const p of path) { p.f.sqGoal = -.42; p.f.force = true; }
     sfx.play('mudpile', { power: .7 }); await clock.wait(.75); if (!alive()) return this.end();
@@ -90,10 +92,10 @@ export class Explore {
       for (const { f, a, b, s } of path) {
         const swirl = Math.sin(r * 9 + s * 2.6) * .45 * up; f.pos.lerpVectors(a, goal, k).addScaledVector(side, swirl + s * mix(0, .9, k)).lerp(b, fan);
         f.pos.y = mix(a.y, b.y, k) + top * up + Math.sin(r * 7 + s * 3) * .5 * up;
-        f.yaw = yaw; f.pitch = 1.25 * smooth(r, .02, .2) - smooth(r, .82, 1) * 1.25; f.roll = Math.sin(r * 9 + s * 2.6 + 1.4) * .5 * up + s / Math.abs(s) * smooth(r, .4, .62) * Math.PI * 2; f.sqGoal = .3 * (1 - fan);
+        f.yaw = yaw; f.pitch = 1.25 * smooth(r, .02, .2) - smooth(r, .82, 1) * 1.25; f.roll = Math.sin(r * 9 + s * 2.6 + 1.4) * .5 * up + (s < 0 ? -1 : 1) * smooth(r, .4, .62) * Math.PI * 2; f.sqGoal = .3 * (1 - fan);
       }
       // The camera trails behind and a little above, then drops in for the landing.
-      at.copy(me.pos).lerp(them.pos, .5 * (1 - smooth(fan, 0, .3))); const back = mix(7, 3.6, fan) , high = mix(1.5 + up * 1.3, 1.65, fan);
+      at.copy(me.pos).lerp((them || me).pos, .5 * (1 - smooth(fan, 0, .3))); const back = mix(7, 3.6, fan) , high = mix(1.5 + up * 1.3, 1.65, fan);
       look.copy(at).addScaledVector(dir, 5); look.y -= up * 1.5 * (1 - fan); rig.goal.speed = 7;
       rig.to([at.x - dir.x * back, Math.max(at.y + high, this.ground(at.x - dir.x * back, at.z - dir.z * back) + 1), at.z - dir.z * back], [look.x, look.y + .5, look.z], mix(58 + up * 8, 56, fan), 9); rig.cut();
       world.follow?.(me.pos); if (r > whoosh) { whoosh += .24; sfx.play('whoosh', { power: .7 }); }
