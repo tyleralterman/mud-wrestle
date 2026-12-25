@@ -19,7 +19,7 @@
     let index = null;
     const buffers = {}, last = {}, lastAt = {}, loops = {};
     let talking = null;
-    const url = (f) => baseUrl.replace(/\/?$/, baseUrl ? '/' : '') + f;
+    const url = (f) => baseUrl.replace(/\/?$/, baseUrl ? '/' : '') + f + (window.BUILD ? '?v=' + window.BUILD : '');
 
     function build() {
       const AC = window.AudioContext || window.webkitAudioContext;

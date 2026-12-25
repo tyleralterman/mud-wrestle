@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798239384';
-import { Fighter, loadCharacter } from './fighter.js?v=1798239384';
-import { watchGestures } from './gestures.js?v=1798239384';
-import { Roam } from './roam.js?v=1798239384';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239384';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798239481';
+import { Fighter, loadCharacter } from './fighter.js?v=1798239481';
+import { watchGestures } from './gestures.js?v=1798239481';
+import { Roam } from './roam.js?v=1798239481';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239481';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -506,7 +506,7 @@ async function poser() {
 }
 async function boot() {
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798239384')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239384')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798239481')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239481')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   world.on('squish', () => { molding?.squash(-9); sfx.play('remold_squish', { power: 1 }); rig.shake(.4); rig.punch(.8); buzz(25); });
   requestAnimationFrame(t => { last = t; frame(t); });
