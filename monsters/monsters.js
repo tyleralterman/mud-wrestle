@@ -153,7 +153,7 @@ export function create(game) {
     preload: k => loadGiant(k).catch(() => {}),
     async enter(z) {
       api.leave(); const my = ++token, kind = z.kind || z.kinds?.[0]; if (!KINDS[kind]) return;
-      const gltf = await loadGiant(kind); if (my !== token) return;
+      if (game.explore) game.explore.lastKind = kind; const gltf = await loadGiant(kind); if (my !== token) return;
       api.horizon(null);
       zone = { ...z, centre: z.centre || z.center || [0, 0], radius: z.radius || 18 }; T = 0; both = 0; seen = 0; cur = guest = null; near = 0;
       P.me = fresh(); P.them = fresh();
@@ -182,7 +182,7 @@ export function create(game) {
     },
     phase(now) {                                         // while someone picks a place, its giants stand there in the distance
       const Z = game.explore?.zones; if (now !== 'look') { if (now === 'ready' || now === 'home') api.horizon(null); return; } if (!Z) return;
-      const list = []; for (const z of Object.values(Z)) if (z.kinds?.length) list.push({ kind: z.kinds[Math.floor(Math.random() * z.kinds.length)], x: z.centre[0], z: z.centre[1] }); api.horizon(list).catch(() => {});
+      const list = []; for (const z of Object.values(Z)) if (z.kinds?.length) list.push({ kind: game.explore.kindFor(z.id, (game.net?.seed || 0) + (game.net?.round || 0)), x: z.centre[0], z: z.centre[1] }); api.horizon(list).catch(() => {});
     },
     isDown: w => !!zone && P[w].s === 'down', get down() { return { me: api.isDown('me'), them: api.isDown('them') }; }, get active() { return !!zone; }, get hunting() { return !!zone && ai.mode === 'hunt'; },
     /* hooks the game calls */

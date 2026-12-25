@@ -33,7 +33,8 @@ export class Explore {
     this.land.root.visible = false; this.world.groundAt = null; this.camera.far = this.far; this.camera.updateProjectionMatrix();
   }
   set(id) { this.zone = ZONES[id] || ZONES.pit; }
-  kindFor(id) { const k = ZONES[id].kinds, left = k.filter(x => x !== this.lastKind); const list = left.length ? left : k; return this.lastKind = list[Math.floor(Math.random() * list.length)] || null; }
+  /** Which giant is out there. Same key, same answer, so both phones and the view over the land agree. Never the one you met last. */
+  kindFor(id, key = 0) { const k = ZONES[id].kinds, left = k.filter(x => x !== this.lastKind); const list = left.length ? left : k; return list[Math.abs(Math.floor(key)) % list.length] || null; }
 
   /* ---------- choosing ---------- */
   signs() { return Object.values(ZONES).filter(z => z.id !== this.zone.id); }

@@ -422,7 +422,7 @@ const tell = p => { net.send('next', p); go(p); };
 async function toLook(mine) {
   if (phase === 'look') return; const my = gen; phase = 'look'; $('finder').hidden = true; tight = null; each('leave'); $('bubble').classList.remove('on'); talk = null; show('none'); status('');
   sfx.play('mudpile', { power: .8 }); await wipe(true); if (my !== gen || phase !== 'look') return;
-  explore.look(mine, zone => { sfx.play('lock_in', { power: 1 }); buzz(18, true); rig.punch(1); const p = { to: 'roam', zone, kind: explore.kindFor(zone) }; net.send('next', p); clock.wait(.6).then(() => { if (my === gen && phase === 'look') go(p); }); });
+  explore.look(mine, zone => { sfx.play('lock_in', { power: 1 }); buzz(18, true); rig.punch(1); const p = { to: 'roam', zone, kind: explore.kindFor(zone, (net.seed || 0) + (net.round || 0)) }; net.send('next', p); clock.wait(.6).then(() => { if (my === gen && phase === 'look') go(p); }); });
   rig.cut(); rig.pos.y += 9; await wipe(false); if (my !== gen || phase !== 'look') return;
   status(mine ? 'Where next?' : `${F.them.cast.name} is choosing…`);
 }
