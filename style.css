@@ -106,3 +106,12 @@ h1 { background-image: var(--clay), linear-gradient(#ffd9b0, #d9713d); }
 #finder { filter: drop-shadow(0 3px 0 var(--ink)) drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)); animation: bob .7s infinite alternate steps(4); } #finder.close { animation-duration: .25s; } @keyframes bob { to { translate: 0 -9px; } }
 #wipe { inset: -10%; background: var(--clay) 0 0 / 230px, #5b321d; clip-path: circle(0 at 50% 50%); transition: clip-path .38s steps(6); z-index: 8; } #wipe.on { clip-path: circle(80% at 50% 50%); }
 #nextButtons { display: grid; gap: 11px; } #nextWait { margin: 0 0 8px; }
+
+/* Place names on the view over the land: clay signs, one colour per place. */
+#signs { position: fixed; inset: 0; pointer-events: none; }
+.sign { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; white-space: nowrap; min-height: 58px; padding: 10px 20px 15px; font: 400 25px/1.1 'Chango', 'Baloo 2', sans-serif; color: var(--ink); border-radius: 26px 22px 28px 20px / 24px 28px 22px 26px; background: var(--clay) 0 0 / 230px, var(--c, #ffeccb); box-shadow: inset 3px 4px 5px #fff9, inset -4px -8px 9px #7a451e88, 0 5px 0 var(--ink); transition: scale .22s cubic-bezier(.2, 2, .4, 1), opacity .25s; }
+.sign::after { content: ''; position: absolute; left: 50%; top: calc(100% + 3px); width: 15px; height: 24px; margin-left: -8px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 62% 100%, 38% 100%); }
+.sign.pit { --c: #e9a878; } .sign.swamp { --c: #b9c65a; } .sign.dunes { --c: #ffc65a; } .sign.flats { --c: #f47a55; }
+.sign:active { scale: 1.06 .9; } .sign.yes { scale: 1.22; } .sign.no { opacity: 0; scale: .6; }
+#signs:not(.idle) .sign:not(.yes):not(.no) { animation: signs 1s infinite alternate steps(5); } @keyframes signs { to { translate: 0 -7px; } }
+#signs:not([hidden]) ~ #status { bottom: calc(34px + var(--sb)); }

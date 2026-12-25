@@ -59,6 +59,7 @@ export async function createMudWorld({ scene, camera }) {
 
   return {
     splat, parts, hands, mudY: 0, spawns: [[-6.2, 3.4], [5.8, -4.2]],
+    groundAt: null,
     setMode(m) { scene.fog.near = m === 'roam' ? 6 : 7; sunFollow = m === 'roam'; if (!sunFollow) { sun.position.set(-2.5, 5, 3.5); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); } },
     follow(p) { sun.position.set(p.x - 2.5, p.y + 5, p.z + 3.5); sun.target.position.copy(p); sun.target.updateMatrixWorld(); },
     walk(p, rad = .35) {
@@ -77,7 +78,7 @@ export async function createMudWorld({ scene, camera }) {
       P.forEach((b, i) => {
         if (b.life > 0) {
           b.life -= dt;
-          if (!b.flat) { b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt); const g = b.p.x * b.p.x + b.p.z * b.p.z > 4.2 ? land(b.p.x, b.p.z) : 0; if (b.p.y < g + .02 && b.v.y < 0) { b.flat = 1; b.p.y = g + .015; } const l = b.v.length(); Q.setFromUnitVectors(up, tmp.copy(b.v).normalize()); S.set(b.s, b.s * (1 + l * .12), b.s); }
+          if (!b.flat) { b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt); const g = this.groundAt ? this.groundAt(b.p.x, b.p.z) : b.p.x * b.p.x + b.p.z * b.p.z > 4.2 ? land(b.p.x, b.p.z) : 0; if (b.p.y < g + .02 && b.v.y < 0) { b.flat = 1; b.p.y = g + .015; } const l = b.v.length(); Q.setFromUnitVectors(up, tmp.copy(b.v).normalize()); S.set(b.s, b.s * (1 + l * .12), b.s); }
           else { Q.identity(); const k = Math.min(1, b.life); S.set(b.s * 1.9 * k, b.s * .3 * k, b.s * 1.9 * k); }
           M.compose(b.p, Q, S);
         } else M.makeScale(0, 0, 0);

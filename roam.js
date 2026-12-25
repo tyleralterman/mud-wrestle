@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const SPEED = 1.55, BUMP = 1.05, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Roam {
-  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz }) {
-    Object.assign(this, { hooks, el, F, world, rig, sfx, net, host, onBump, buzz });
+  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz, zone = 'pit' }) {
+    Object.assign(this, { hooks, el, F, world, rig, sfx, net, host, onBump, buzz, zone });
     this.stick = null; this.v = { me: 0, them: 0 }; this.hops = 0; this.sent = 0; this.t = 0; this.stepAt = { me: 0, them: 0 }; this.air = { me: 0, them: 0 }; this.gait = {};
     this.far = null; this.off = [];
     const on = (n, f) => { el.addEventListener(n, f); this.off.push(() => el.removeEventListener(n, f)); };
@@ -14,9 +14,9 @@ export class Roam {
     on('pointerup', up); on('pointercancel', up);
     this.keys = new Set(); this.kd = e => { this.keys.add(e.key); if (e.key === ' ') this.hop('me'); }; this.ku = e => this.keys.delete(e.key);
     addEventListener('keydown', this.kd); addEventListener('keyup', this.ku);
-    const sp = world.spawns, i = host ? 0 : 1;
+    const sp = world.spawns, [cx, cz] = world.centre || [0, 0], i = host ? 0 : 1;
     for (const [w, p] of [['me', sp[i]], ['them', sp[1 - i]]]) {
-      const f = F[w]; f.pos.set(p[0], 0, p[1]); world.walk(f.pos); f.yaw = Math.atan2(-p[0], -p[1]) + .5; f.pitch = f.roll = f.lift = 0; f.sqGoal = 0; f.play('Idle', { loop: true }); this.gait[w] = false; f.force = true;
+      const f = F[w]; f.pos.set(p[0], 0, p[1]); world.walk(f.pos); f.yaw = Math.atan2(cx - p[0], cz - p[1]) + .5; f.pitch = f.roll = f.lift = 0; f.sqGoal = 0; f.play('Idle', { loop: true }); this.gait[w] = false; f.force = true;
     }
     this.camYaw = F.me.yaw; this.near = false;
     world.setMode?.('roam'); this.camera(true); this.brain = { t: 0, yaw: F.them.yaw };
@@ -27,7 +27,7 @@ export class Roam {
     if (w === 'me') { this.hops++; this.buzz(12, true); }
     this.air[w] = .46; this.F[w].squash(8); this.sfx.play('dodge', { power: w === 'me' ? .5 : .25 });
   }
-  remote(s) { if (s && [s.x, s.z, s.yaw, s.v].every(Number.isFinite)) { if (this.far && s.h > this.far.h) this.hop('them'); this.far = s; this.hooks.read(s.m); } }
+  remote(s) { if ((s?.q || 'pit') !== this.zone) return; if (s && [s.x, s.z, s.yaw, s.v].every(Number.isFinite)) { if (this.far && s.h > this.far.h) this.hop('them'); this.far = s; this.hooks.read(s.m); } }
   walk(w, yaw, amount, dt) {
     const f = this.F[w]; this.v[w] += (amount - this.v[w]) * (1 - Math.exp(-9 * dt)); const v = this.v[w];
     if (amount > .05) f.yaw += wrap(yaw - f.yaw) * (1 - Math.exp(-9 * dt));
@@ -63,7 +63,7 @@ export class Roam {
       const ax = p.x + Math.sin(p.yaw) * p.v * SPEED * .12, az = p.z + Math.cos(p.yaw) * p.v * SPEED * .12;
       them.pos.x += (ax - them.pos.x) * q; them.pos.z += (az - them.pos.z) * q; them.yaw += wrap(p.yaw - them.yaw) * q; this.pose('them', dt);
     }
-    if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ x: +me.pos.x.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +wrap(me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops, m: this.hooks.wire() }); }
+    if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ x: +me.pos.x.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +wrap(me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops, q: this.zone, m: this.hooks.wire() }); }
     this.hooks.moved(dt, { me, them, vMe: this.v.me, vThem: this.v.them, local: !!this.net.local });
     this.world.follow?.(me.pos); this.camera(); this.hooks.frame(this.rig);
     const gap = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
