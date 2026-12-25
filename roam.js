@@ -18,7 +18,7 @@ export class Roam {
     for (const [w, p] of [['me', sp[i]], ['them', sp[1 - i]]]) {
       const f = F[w]; f.pos.set(p[0], 0, p[1]); world.walk(f.pos); f.yaw = Math.atan2(cx - p[0], cz - p[1]) + .5; f.pitch = f.roll = f.lift = 0; f.sqGoal = 0; f.play('Idle', { loop: true }); this.gait[w] = false; f.force = true;
     }
-    this.camYaw = F.me.yaw; this.near = false;
+    this.alone = !!net.alone; this.camYaw = F.me.yaw; this.near = false;
     world.setMode?.('roam'); this.camera(true); this.brain = { t: 0, yaw: F.them.yaw };
   }
   pad(e) { const s = this.stick, p = document.getElementById('stick'); p.hidden = false; p.style.left = s.x0 + 'px'; p.style.top = s.y0 + 'px'; p.firstElementChild.style.transform = `translate(${s.x * 44}px, ${s.y * 44}px)`; }
@@ -57,15 +57,17 @@ export class Roam {
     this.walk('me', this.camYaw + turn, amount < .15 ? 0 : amount, dt);
     // The camera swings round behind you, but not when you walk straight at it.
     if (amount > .15) this.camYaw += wrap(turn) * Math.max(0, Math.cos(turn / 2)) * amount * 1.5 * dt;
-    if (this.net.local) this.wander(dt);
+    if (this.alone) them.pos.set(me.pos.x, -50, me.pos.z);            // nobody else here
+    else if (this.net.local) this.wander(dt);
     else if (this.far) {                    // glide toward where the other phone says they are
       const p = this.far, q = 1 - Math.exp(-8 * dt); this.v.them = Math.max(0, Math.min(1, p.v));
       const ax = p.x + Math.sin(p.yaw) * p.v * SPEED * .12, az = p.z + Math.cos(p.yaw) * p.v * SPEED * .12;
       them.pos.x += (ax - them.pos.x) * q; them.pos.z += (az - them.pos.z) * q; them.yaw += wrap(p.yaw - them.yaw) * q; this.pose('them', dt);
     }
     if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ x: +me.pos.x.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +wrap(me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops, q: this.zone, m: this.hooks.wire() }); }
-    this.hooks.moved(dt, { me, them, vMe: this.v.me, vThem: this.v.them, local: !!this.net.local });
+    this.hooks.moved(dt, { me, them, vMe: this.v.me, vThem: this.v.them, local: !!this.net.local, alone: this.alone });
     this.world.follow?.(me.pos); this.camera(); this.hooks.frame(this.rig);
+    if (this.alone) return;
     const gap = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
     this.gap = gap; if (gap < BUMP && this.t > 1 && (this.host || this.net.local) && !this.hooks.busy() && !this.hooks.stuck('me') && !this.hooks.stuck('them')) this.onBump();
     this.arrow(camera, gap);

@@ -345,7 +345,8 @@ async function remold(A, B, my) {
   if (my === gen) await afterRemold(A, mine);
 }
 async function afterRemold(A, mine) {
-  status(''); await clock.wait(1.1); $('resultTitle').textContent = mine ? 'You won!' : `${A.cast.name} won!`;
+  status(''); await clock.wait(1.1); if (net.stranger) return void goAlone(net.stranger.zone);
+  $('resultTitle').textContent = mine ? 'You won!' : `${A.cast.name} won!`;
   if (!mine) say(F.me, 'lose'); view('ready'); F.me.play('Ready', { loop: true }); F.them.play('Ready', { loop: true });
   for (const f of [F.me, F.them]) turn(f, { yaw: f.homeYaw, pitch: 0, roll: 0 }, .3);
   show('result'); phase = 'result'; const pick = mine || net.local;
@@ -365,7 +366,7 @@ const makeoverArrives = () => new Promise(r => { if (makeover) { r(makeover); ma
 let molding = null;
 async function mold(f, i, id) {
   molding = f; sfx.play('ui_tap', { power: 1 });
-  await world.hands.mold(i, f.model); molding = null; f.parts.push(id);
+  await world.hands.mold(i, f.model); molding = null; f.parts.push(id); if (f === F.me) keepLook(id);
   sfx.play('remold_pop', { power: 1 }); flash(.7); rig.shake(.6); rig.punch(2.5); f.sqGoal = 0; f.squash(10); world.splat.stomp(at(f, 0), 1); buzz([30, 30, 70]);
   boom(partName(id).toUpperCase() + '!'); f.play('Cheer', { loop: true }); world.hands.dismiss(); view('hero', f); turn(f, { yaw: f.side === 'me' ? .35 : -.35 }, .3); say(f, 'remold'); await clock.wait(1.4);
 }
@@ -405,7 +406,7 @@ const game = {
   THREE, scene, camera, canvas, clock, rig, sfx, buzz, boom, flash, status, say, wipe: on => wipe(on), hideParts,
   F, get world() { return world; }, get net() { return net; }, get phase() { return phase; }, get host() { return !net || net.local || net.side === 'host'; }, get solo() { return !!net?.local; },
   send: (type, data) => net?.send('x-' + type, data), get explore() { return explore; }, roam: () => toRoam({ fly: false }), match: () => toMatch(),
-  tall,
+  tall, get alone() { return !!net?.alone; },
   /** Fly both players somewhere, such as home after both are splatted. Call it on the host only. */
   travel: (zone = 'pit') => { if (phase === 'roam') { const p = { to: 'roam', zone, kind: null, home: true }; net.send('next', p); go(p); } },
 };
@@ -420,8 +421,8 @@ function go(p) { if (p.to === 'again') toMatch(); else if (p.to === 'look') toLo
 const tell = p => { net.send('next', p); go(p); };
 /* The winner looks over the land and picks where both go next. The other phone sees the same view. */
 async function toLook(mine) {
-  if (phase === 'look') return; const my = gen; phase = 'look'; $('finder').hidden = true; tight = null; each('leave'); $('bubble').classList.remove('on'); talk = null; show('none'); status('');
-  sfx.play('mudpile', { power: .8 }); await wipe(true); if (my !== gen || phase !== 'look') return;
+  if (phase === 'look') return; const my = gen; phase = 'look'; $('alone').hidden = true; $('finder').hidden = true; tight = null; each('leave'); $('bubble').classList.remove('on'); talk = null; show('none'); status('');
+  sfx.play('mudpile', { power: .8 }); await wipe(true); if (my !== gen || phase !== 'look') return; roam?.end(); roam = null;
   explore.look(mine, zone => { sfx.play('lock_in', { power: 1 }); buzz(18, true); rig.punch(1); const p = { to: 'roam', zone, kind: explore.kindFor(zone, (net.seed || 0) + (net.round || 0)) }; net.send('next', p); clock.wait(.6).then(() => { if (my === gen && phase === 'look') go(p); }); });
   rig.cut(); rig.pos.y += 9; await wipe(false); if (my !== gen || phase !== 'look') return;
   status(mine ? 'Where next?' : `${F.them.cast.name} is choosing…`);
@@ -434,21 +435,23 @@ mudLumps().forEach((c, i) => document.documentElement.style.setProperty('--m' + 
 mudWall(); addEventListener('resize', mudWall);
 const wipe = async on => { $('wipe').classList.toggle('on', on); await clock.wait(on ? .42 : .1); };
 async function toRoam({ zone = 'pit', kind = null, fly = true } = {}) {
+  const alone = !!net.alone; if (alone && zone === explore.zone.id) fly = false;
   const my = gen; phase = 'moving'; tight = null; status(''); lastMove = null;
   if ($('signs').hidden === false && explore.chosen !== zone) { explore.choose(zone); sfx.play('lock_in', { power: .8 }); await clock.wait(.7); if (my !== gen) return; }
   sfx.play('mudpile', { power: .8 }); await wipe(true); if (my !== gen) return;
   explore.close(); each('leave'); roam?.end(); beat?.stop?.(); beat = null; $('hud').classList.remove('danger');
   for (const f of [F.me, F.them]) { f.home(); f.setMud(0); f.smooth = true; f.fps = 12; hideParts(f, false); }
-  $('bubble').classList.remove('on'); show('none'); $('finder').hidden = false;
+  F.them.root.visible = !alone;
+  $('bubble').classList.remove('on'); show('none'); $('finder').hidden = alone;
   if (fly) {
     $('finder').hidden = true; const trip = explore.travel(zone, net.side === 'host', () => my === gen); await wipe(false); await trip; if (my !== gen) return;
   } else explore.set(zone);
-  $('finder').hidden = false; const place = explore.zone; each('enter', { ...place, kind: place.kinds.includes(kind) ? kind : place.kinds[0] || null });
+  $('finder').hidden = alone; const place = explore.zone; each('enter', { ...place, kind: place.kinds.includes(kind) ? kind : place.kinds[0] || null });
   roam = new Roam({ hooks, el: canvas, F, world: explore.place, rig, sfx, net, host: net.side === 'host', buzz, zone, onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
-  phase = 'roam'; await wipe(false); boom(fly ? place.name.toUpperCase() : 'EXPLORE!');
+  phase = 'roam'; await wipe(false); boom(fly || alone && place.id !== 'pit' ? place.name.toUpperCase() : 'EXPLORE!'); $('alone').hidden = !alone;
   if (nextGo) { const p = nextGo; nextGo = null; return go(p); }          // they bumped or moved on while this phone was still flying
   if (fly) return; status('Drag to walk');
-  await clock.wait(4); if (phase === 'roam' && my === gen) status(`Find ${F.them.cast.name}`);
+  await clock.wait(4); if (phase === 'roam' && my === gen) status(alone ? '' : `Find ${F.them.cast.name}`);
   await clock.wait(4); if (phase === 'roam' && my === gen) { status(''); say(F.me, 'intro'); }
 }
 async function bumped() {
@@ -459,6 +462,7 @@ async function bumped() {
   await clock.wait(.65); if (my === gen) toMatch();
 }
 async function toMatch() {
+  F.them.root.visible = true; $('alone').hidden = true;
   const my = gen; phase = 'moving'; nextGo = null; status(''); await wipe(true); if (my !== gen) return;
   explore.close(); each('leave'); roam?.end(); roam = null; world.setMode?.('fight'); explore.shut(); score = newMatch(); makeover = offered = null; theyPicked = false; pips();
   for (const f of [F.me, F.them]) { f.smooth = false; f.home(); f.setMud(0); f.sqGoal = 0; f.play('Ready', { loop: true }); f.lift = 3.2; f.force = true; }
@@ -471,13 +475,13 @@ async function toMatch() {
   ready(); pump();
 }
 function wire(n) {
-  n.on('opponent', o => { if (Number(o.build) > Number(window.BUILD) && goToBuild(String(o.build))) return; if (o.isNew || !F.them) begin(CAST[o.character] ? o.character : other(), n); });
+  n.on('opponent', o => { if (Number(o.build) > Number(window.BUILD) && goToBuild(String(o.build))) return; if (!n.stranger && (o.isNew || !F.them)) begin(CAST[o.character] ? o.character : other(), n); });
   n.on('theyPicked', () => { theyPicked = true; if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status("They're ready!"); } });
   n.on('reveal', r => { queue.push(r); pump(); });
   n.on('opponentMove', m => { lastMove = m; roam?.remote(m); });
   n.on('makeover', m => { if (onMakeover) onMakeover(m); else makeover = m; });
   n.on('message', ({ type, data }) => { if (String(type).startsWith('x-')) return void each('message', type.slice(2), data); if (type === 'bump') return void bumped(); if (type === 'next' && data) { const p = plan(data); if (phase === 'result' || phase === 'look' || (phase === 'roam' && (p.to === 'again' || data.home))) return void go(p); if (phase === 'roam') return; nextGo = p; onOffer?.(null); onMakeover?.(null); return; } if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
-  n.on('status', s => { $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
+  n.on('status', s => { if (n !== net) return; if (n.stranger && ['lost', 'full', 'replaced'].includes(s)) return void goAlone(n.stranger.zone); $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
 }
 let where = { to: 'roam', zone: 'pit' };   // where a reloaded phone should carry on
 // After a page reload: run the old rounds through the rules without showing them.
@@ -496,15 +500,32 @@ function restore(history) {
   for (const f of [F.me, F.them]) f.setMud(.34 * score[f === F.me ? 'them' : 'me']);
   return fighting;
 }
+/* ---------- exploring alone ----------
+   The same game with nobody on the other end. What you were made into stays with you on this phone. */
+let looks = []; try { looks = JSON.parse(localStorage.getItem('mud-looks') || '[]').filter(x => typeof x === 'string').slice(-6); } catch {}
+const wear = (f, id) => { if (world.parts.list.some(p => p.id === id) && !f.parts.includes(id)) { world.parts.attach(f.model, id); f.parts.push(id); } };
+const keepLook = id => { looks = [...looks.filter(x => x !== id), id].slice(-6); try { localStorage.setItem('mud-looks', JSON.stringify(looks)); } catch {} };
+function goAlone(zone = 'pit') {
+  net?.close?.(); $('lost').hidden = true; explore.set(zone);
+  net = { alone: true, local: true, side: 'host', zone, seed: Math.floor(Math.random() * 1e6), round: 0, send() {}, move() {}, pick() {}, on() {}, close() {} };
+  return begin(other(), net);
+}
+/* Wrestle somebody met in the world. n is a net object as host() or join() give; who is { character, name, parts }. Both walk on alone afterwards. */
+async function challenge(n, who) {
+  const zone = explore.zone.id; net?.close?.(); net = n; n.stranger = { ...who, zone }; wire(n);
+  const id = CAST[who.character] ? who.character : other(); if (net === n) begin(id, n);
+}
 async function begin(themId, n) {
-  show('loading'); const my = ++gen;
+  show('loading'); $('alone').hidden = true; explore.alone = !!n.alone; const my = ++gen;
     const got = [0, 0]; const bar = (i, b) => { got[i] = b; $('loadBar').style.width = Math.min(100, (got[0] + got[1]) / 39e3) + '%'; };
   const [a, b] = await Promise.all([loadCharacter(CAST[myCast], x => bar(0, x)), loadCharacter(CAST[themId], x => themId !== myCast && bar(1, x))]);
   if (my !== gen) return;
   for (const f of [F.me, F.them, model]) f && scene.remove(f.root); model = null;
   F.me = new Fighter(CAST[myCast], a, 'me'); F.them = new Fighter({ ...CAST[themId], tint: themId === myCast ? '#b9c7a0' : undefined }, b, 'them');
   for (const f of [F.me, F.them]) { f.parts = []; scene.add(f.root); f.play('Ready', { loop: true }); }
-  $('meName').textContent = 'You'; $('themName').textContent = F.them.cast.name;
+  if (n.alone || n.stranger) for (const id of looks) wear(F.me, id);
+  if (n.stranger) for (const id of n.stranger.parts || []) wear(F.them, id);
+  F.them.root.visible = !n.alone; $('meName').textContent = 'You'; $('themName').textContent = n.stranger?.name || F.them.cast.name;
   score = newMatch(); queue = []; theyPicked = false; picked = false; nextGo = lastMove = null; roam?.end(); roam = null;
   if (n.resumed && n.history?.length && restore(n.history)) {
     pips(); ready(); frameBoth(); rig.cut();
@@ -512,12 +533,21 @@ async function begin(themId, n) {
     return pump();
   }
   if (n.resumed && where.to === 'look') return toLook(where.mine);
+  if (n.stranger) return toMatch();
+  if (n.alone) return toRoam({ zone: n.zone, fly: false });
   if (!n.resumed) where = {}; toRoam({ ...where, fly: false });
 }
 const wake = () => { sfx.unlock().then(() => sfx.play('ambience')); };
 async function start(made) { net = await made;
   if (net.code && window.BUILD !== 'dev') Object.defineProperty(net, 'shareUrl', { get: () => `${location.origin}${location.pathname}?v=${BUILD}#room=${net.code}` });   // invites carry the version
   wire(net); return net; }
+$('solo').onclick = () => { wake(); goAlone(); };
+$('map').onclick = () => { if (phase !== 'roam') return; sfx.play('ui_tap', { power: .7 }); toLook(true); };
+$('menu').onclick = () => { sfx.play('ui_tap', { power: .7 }); home(); };
+function home() {                           // leave whatever is going on and show the menu
+  gen++; net?.close?.(); net = null; each('leave'); roam?.end(); roam = null; explore.close(); explore.shut(); explore.set('pit'); world.setMode?.('fight'); status(''); $('bubble').classList.remove('on'); talk = null; tight = null; $('alone').hidden = $('finder').hidden = true;
+  for (const w of ['me', 'them']) { if (F[w]) scene.remove(F[w].root); delete F[w]; } phase = 'home'; model = null; $('boom').classList.remove('go'); show('home'); rig.to([0, 1, 3.6], [0, tall() ? .02 : .3, 0], 48, 3); rig.cut(); poser();
+}
 $('practice').onclick = () => { wake(); mode = 'bot'; net?.close?.(); start(MudNet.local({ name: 'You', character: myCast }, { opponent: { name: CAST[other()].name, character: other() } })); };
 const other = () => myCast === 'clive' ? 'thinker' : 'clive';
 $('play').onclick = async () => {
@@ -529,7 +559,7 @@ $('play').onclick = async () => {
   } catch (e) { console.warn(e); $('inviteText').textContent = "Can't connect. Check your internet."; }
 };
 $('copy').onclick = async () => { try { const r = await net.share(); if (r === 'failed') $('url').textContent = net.shareUrl; else $('inviteText').textContent = 'Waiting for them…'; $('copy').textContent = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Copy the link above' : 'Send the link'; } catch {} };
-$('back').onclick = () => { net?.close?.(); net = null; history.replaceState(null, '', location.pathname); $('play').textContent = 'Play'; show('home'); };
+$('back').onclick = () => { net?.close?.(); net = null; history.replaceState(null, '', location.pathname); $('play').textContent = 'Invite a friend'; home(); };
 $('again').onclick = () => { sfx.play('ui_tap', { power: .7 }); tell({ to: 'again' }); };
 $('explore').onclick = () => { sfx.play('ui_tap', { power: .7 }); net.send('next', { to: 'look' }); toLook(true); };
 for (const b of document.querySelectorAll('.pick')) b.onclick = () => { myCast = b.dataset.id; document.querySelectorAll('.pick').forEach(x => x.setAttribute('aria-pressed', x === b)); sfx.unlock(); sfx.play('ui_tap'); poser(); };
@@ -578,9 +608,9 @@ async function boot() {
   if (window.MUD_SOLO) $('play').hidden = true;
   // Sculpt the big words now, so a hit never waits for its lettering.
   document.fonts?.ready.then(() => { boom(''); $('boom').classList.remove('go'); const b = document.createElement('b'); $('boom').replaceChildren(b); warm(b, ['EXPLORE!', 'WRESTLE!', 'BUMP!', 'BONK!', 'TANGLED!', 'Eh?', ...Object.values(BOOM).flat(), 'YOU WIN!', 'SQUASHED!'], () => b.isConnected ? phase === 'home' || phase === 'roam' : (b.gone = true)); });
-  show('home'); if (window.MudNet?.codeFromUrl?.()) { $('play').textContent = 'Join'; document.querySelector('.pick[data-id=thinker]').click(); }
+  show('home'); if (window.MudNet?.codeFromUrl?.()) { $('play').textContent = 'Join'; $('play').classList.remove('alt'); $('solo').classList.add('alt'); $('solo').before($('play')); document.querySelector('.pick[data-id=thinker]').click(); }
   for (const id of ['clive', 'thinker']) { try { await loadCharacter(CAST[id]); poser(); } catch {} }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'result', 'roam'].includes(phase)) checkBuild(); });
-window.mud = { F, clock, rig, tick, get world() { return world; }, get phase() { return phase; }, get score() { return score; }, get roam() { return roam; }, get explore() { return explore; }, choose, renderer, scene, camera, get net() { return net; } };
+window.mud = { F, clock, rig, tick, get world() { return world; }, get phase() { return phase; }, get score() { return score; }, get roam() { return roam; }, get explore() { return explore; }, choose, challenge, goAlone, renderer, scene, camera, get net() { return net; } };
 boot();
