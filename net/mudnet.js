@@ -21,6 +21,7 @@
   ];
   const BEAT = 2500;      // say "still here" this often
   const RETRY = 900;      // resend unanswered messages this often
+  const MOVE_GAP = 120;   // walking updates go out at most this often (about 8 a second)
   const QUIET = 9000;     // silence before we show "reconnecting"
   const LOST = 60000;     // silence before we show "lost" (it still keeps trying)
   const GIVE_UP_SEAT = 20000; // silence before a different phone may take the seat
@@ -136,7 +137,11 @@
     }
     emit(event, data) {
       const list = this.handlers[event];
-      if (!list || !list.length) { if (event !== 'status') (this.held[event] = this.held[event] || []).push(data); return; }
+      if (!list || !list.length) { 
+        if (event === 'opponentMove') this.held[event] = [data];      // only the latest one matters
+        else if (event !== 'status') (this.held[event] = this.held[event] || []).push(data);
+        return;
+      }
       for (const fn of list) { try { fn(data); } catch (e) { setTimeout(() => { throw e; }, 0); } }
     }
     setStatus(s) { if (s !== this.status) { this.status = s; this.emit('status', s); } }
@@ -232,11 +237,22 @@
       this.save();
       return true;
     }
+    /** Where your character is now: a small JSON object. Call it as often as you like. Only the latest
+     *  value matters, so updates may be skipped, and nothing is stored. They get 'opponentMove'. */
+    move(state) {
+      const json = JSON.stringify(state);
+      if (json === this.moveJson) return;
+      this.moveJson = json;
+      this.moveState = JSON.parse(json);
+      this.moveN = Math.max(Date.now(), (this.moveN || 0) + 1);       // keeps rising across reloads
+      if (!this.moveTimer) this.moveTimer = setTimeout(() => this.sayMove(), Math.max(0, (this.movedAt || 0) + MOVE_GAP - Date.now()));
+    }
     /** Change what the other phone knows about you (name, character, looks). They get 'opponent' again. */
     setProfile(profile) { this.profile = { ...this.profile, ...profile }; this.say(); }
 
     close() {
       clearInterval(this.timer);
+      clearTimeout(this.moveTimer);
       this.say(true);
       document.removeEventListener('visibilitychange', this.onShow);
       removeEventListener('online', this.onNet);
@@ -259,7 +275,18 @@
       const body = JSON.stringify({
         id: s.id, inst: this.inst, sid: s.sid, pid: s.peer && s.peer.id, psid: s.peer && s.peer.sid,
         got: s.got, out: s.out, me: this.profile, away: !!away, relays: this.relayUrls.length,
+        mv: this.moveState, mn: this.moveN,               // so a new or returning phone knows where we stand
       });
+      this.seal(body);
+    }
+    sayMove() {
+      this.moveTimer = null;
+      this.movedAt = Date.now();
+      const s = this.s;
+      if (this.closed || this.replaced || !this.key || !s.live) return; // the next hello carries it instead
+      this.seal(JSON.stringify({ id: s.id, inst: this.inst, sid: s.sid, psid: s.peer.sid, mv: this.moveState, mn: this.moveN, quick: 1 }));
+    }
+    seal(body) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(body)).then((c) => {
         const bytes = new Uint8Array(12 + c.byteLength);
@@ -288,6 +315,7 @@
       this.history = this.s.history;
       this.picking = false;
       this.heardAt = 0;
+      this.moveSeen = 0;
       this.save();
     }
 
@@ -310,6 +338,10 @@
         return;
       }
       if (this.replaced) return;
+      if (p.quick) {                                      // a walking update from the opponent we know
+        if (s.live && s.peer && p.id === s.peer.id && p.sid === s.peer.sid && p.psid === s.sid) { this.heardAt = now; this.moved(p); }
+        return;
+      }
       const seated = s.peer && s.peer.id === p.id;
       if (!seated) {
         const theyAreFree = !p.pid || p.pid === s.id;
@@ -339,6 +371,8 @@
       }
       this.setStatus(p.away ? 'reconnecting' : 'connected');
 
+      this.moved(p);
+
       const before = s.out.length;
       s.out = s.out.filter(([n]) => n > p.got);
       if (s.out.length !== before) this.save();
@@ -351,6 +385,12 @@
         this.save();
       }
       if (news) this.say();
+    }
+
+    moved(p) {
+      if (!p.mn || p.mn <= (this.moveSeen || 0)) return;  // old, or the same one from a second relay
+      this.moveSeen = p.mn;
+      this.emit('opponentMove', p.mv);
     }
 
     async handle(kind, data) {
@@ -430,6 +470,7 @@
       if (type === 'rematch') setTimeout(() => this.record('message', { type: 'rematch', data: null }), 700);
       return true;
     }
+    move() { /* the game moves the bot itself */ }
     setProfile(p) { this.profile = { ...this.profile, ...p }; }
     async share() { return 'failed'; }
     close() { this.closed = true; }

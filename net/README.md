@@ -18,6 +18,7 @@ const bot = await MudNet.local(me);                      // practice, same shape
 | `net.pick(move)` | Locks a move. `false` if already locked or nobody is here. Works again right after each `reveal`. Any JSON value works, such as `null` for "ran out of time". |
 | `net.pickMakeover({self, other})` | Winner's changes. `self` is always the chooser. |
 | `net.send(type, data)` | Reliable and in order. The sender does not hear it back. |
+| `net.move(state)` | Where your character is, as a small JSON object. Call it as often as you like: it sends at most about 8 a second and skips repeats. Lossy, latest value only, never stored. Does nothing in practice mode. |
 | `net.setProfile({...})` | Updates name or looks. The other phone gets `opponent` again. |
 | `net.close()` | Leave. |
 
@@ -30,6 +31,7 @@ const bot = await MudNet.local(me);                      // practice, same shape
 | `reveal` | `{round, me, them}`, mirrored on each phone |
 | `makeover` | `{by: 'me' or 'them', self, other}` |
 | `message` | `{type, data}` |
+| `opponentMove` | The other phone's latest `move` state. Also arrives after they join, reload or reconnect. |
 
 Read any time: `net.status`, `net.side` (`host` or `guest`, always opposite), `net.seed` (same on both phones; read after `opponent`), `net.round`, `net.myPick`, `net.opponent`.
 
