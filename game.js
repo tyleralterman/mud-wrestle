@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798239139';
-import { Fighter, loadCharacter } from './fighter.js?v=1798239139';
-import { watchGestures } from './gestures.js?v=1798239139';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239139';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798239274';
+import { Fighter, loadCharacter } from './fighter.js?v=1798239274';
+import { watchGestures } from './gestures.js?v=1798239274';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239274';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -383,7 +383,7 @@ async function pump() {
 }
 function nextMatch() { score = newMatch(); matchNo++; makeover = offered = null; F.me.setMud(0); F.them.setMud(0); ready(); sfx.play('round_start', { power: .9 }); }
 function wire(n) {
-  n.on('opponent', o => { if (o.isNew || !F.them) begin(CAST[o.character] ? o.character : other(), n); });
+  n.on('opponent', o => { if (Number(o.build) > Number(window.BUILD) && goToBuild(String(o.build))) return; if (o.isNew || !F.them) begin(CAST[o.character] ? o.character : other(), n); });
   n.on('theyPicked', () => { theyPicked = true; if (phase === 'remold' && !n.local) { onOffer?.(null); onMakeover?.(null); } if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status("They're ready!"); } });
   n.on('reveal', r => { queue.push(r); pump(); });
   n.on('makeover', m => { if (onMakeover) onMakeover(m); else makeover = m; });
@@ -424,13 +424,15 @@ async function begin(themId, n) {
   ready(); boom('WRESTLE!'); sfx.play('round_start', { power: 1 }); pump();
 }
 const wake = () => { sfx.unlock().then(() => sfx.play('ambience')); };
-async function start(made) { net = await made; wire(net); return net; }
+async function start(made) { net = await made;
+  if (net.code && window.BUILD !== 'dev') Object.defineProperty(net, 'shareUrl', { get: () => `${location.origin}${location.pathname}?v=${BUILD}#room=${net.code}` });   // invites carry the version
+  wire(net); return net; }
 $('practice').onclick = () => { wake(); mode = 'bot'; net?.close?.(); start(MudNet.local({ name: 'You', character: myCast }, { opponent: { name: CAST[other()].name, character: other() } })); };
 const other = () => myCast === 'clive' ? 'thinker' : 'clive';
 $('play').onclick = async () => {
-  wake(); const code = MudNet.codeFromUrl?.(); show('invite'); $('inviteText').textContent = 'Connecting…'; $('copy').hidden = true;
+  wake(); const code = MudNet.codeFromUrl?.(); show('invite'); if (await checkBuild()) return; $('inviteText').textContent = 'Connecting…'; $('copy').hidden = true;
   try {
-    net?.close?.(); const me = { name: CAST[myCast].name, character: myCast };
+    net?.close?.(); const me = { name: CAST[myCast].name, character: myCast, build: window.BUILD };
     await start(code ? MudNet.join(code, me) : MudNet.host(me));
     $('inviteText').textContent = code ? 'Joining…' : 'Invite your opponent'; $('copy').hidden = !!code || !net.shareUrl; $('url').textContent = '';
   } catch (e) { console.warn(e); $('inviteText').textContent = "Can't connect. Check your internet."; }
@@ -473,7 +475,7 @@ async function poser() {
 }
 async function boot() {
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798239139')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239139')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798239274')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239274')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   world.on('squish', () => { molding?.squash(-9); sfx.play('remold_squish', { power: 1 }); rig.shake(.4); rig.punch(.8); buzz(25); });
   requestAnimationFrame(t => { last = t; frame(t); });
@@ -481,5 +483,6 @@ async function boot() {
   show('home'); if (window.MudNet?.codeFromUrl?.()) { $('play').textContent = 'Join'; document.querySelector('.pick[data-id=thinker]').click(); }
   for (const id of ['clive', 'thinker']) { try { await loadCharacter(CAST[id]); poser(); } catch {} }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'result', 'roam'].includes(phase)) checkBuild(); });
 window.mud = { F, clock, rig, tick, get world() { return world; }, get phase() { return phase; }, get score() { return score; }, choose, renderer, scene, camera, get net() { return net; } };
 boot();

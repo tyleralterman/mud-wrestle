@@ -1,38 +1,4 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mud wrestling phone test</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;background:#6b3a22;color:#fff3e2;font:20px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:flex;flex-direction:column;gap:18px;padding:28px 20px;text-align:center;touch-action:manipulation}
-h1{font-size:34px;line-height:1.05;margin:0}p{margin:0}
-#say{font-size:24px;font-weight:700;flex:1;display:grid;place-content:center;white-space:pre-line}
-button{font:inherit;font-weight:700;color:#3a1c0e;background:#f2b277;border:0;border-radius:28px;min-height:84px;width:100%}
-button:active{transform:scale(.96)}button:disabled{opacity:.45}
-#moves{display:grid;gap:12px}#score{font-size:28px}[hidden]{display:none!important}
-</style></head><body>
-<h1>Phone test</h1><p id="status">Connecting…</p><p id="score" hidden></p>
-<div id="say"></div>
-<button id="invite" hidden>Send the link</button>
-<div id="moves" hidden><button data-m="shove">Shove</button><button data-m="grab">Grab</button><button data-m="dodge">Dodge</button></div>
-<script src="mudnet.js"></script>
-<script>
-(async () => {
-  const $ = (id) => document.getElementById(id), beats = { shove: 'grab', grab: 'dodge', dodge: 'shove' };
-  const code = MudNet.codeFromUrl();
-  const net = code ? await MudNet.join(code, { name: 'Player' }) : await MudNet.host({ name: 'Player' });
-  let wins = 0, losses = 0;
-  const words = { waiting: 'Waiting for the other phone', connected: 'Connected!', reconnecting: 'Other phone is away, hang on',
-    lost: 'Lost the other phone, still trying', full: 'Two people are already playing', replaced: 'The game is open in a newer tab' };
-  const lock = () => document.querySelectorAll('#moves button').forEach((b) => { b.disabled = !!net.myPick; });
-  const tally = (r) => { if (beats[r.me] === r.them) wins++; else if (beats[r.them] === r.me) losses++; $('score').textContent = `You ${wins}, them ${losses}`; };
-  const show = (r) => { $('say').textContent = `You: ${r.me}\nThem: ${r.them}\n` + (r.me === r.them ? 'Tie!' : beats[r.me] === r.them ? 'You win the round!' : 'They win the round!'); };
-  net.history.filter((h) => h.event === 'reveal').forEach((h) => tally(h.data));
-  net.on('status', (s) => { $('status').textContent = words[s] || s; $('invite').hidden = s !== 'waiting'; $('moves').hidden = $('score').hidden = !net.opponent; });
-  net.on('opponent', (o) => { if (o.isNew) { wins = losses = 0; $('score').textContent = 'You 0, them 0'; $('say').textContent = 'Pick a move!'; } $('moves').hidden = $('score').hidden = false; lock(); });
-  net.on('theyPicked', () => { if (!net.myPick) $('say').textContent = 'They picked. Your turn!'; });
-  net.on('reveal', (r) => { tally(r); show(r); lock(); });
-  $('invite').onclick = async () => { const r = await net.share('Help me test our mud wrestling game!'); if (r === 'copied') $('say').textContent = 'Link copied. Paste it to the other player.'; if (r === 'failed') $('say').textContent = net.shareUrl; };
-  $('moves').onclick = (e) => { const m = e.target.dataset.m; if (m && net.pick(m)) { $('say').textContent = `You picked ${m}. Waiting for them…`; document.querySelectorAll('#moves button').forEach((b) => { b.disabled = true; }); } };
-})();
-</script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mud wrestling</title>
+<script>location.replace('../?v=' + Date.now() + location.hash);   // the old phone test: go to the game, keep the room</script></head>
+<body><a href="../">Play mud wrestling</a></body></html>
