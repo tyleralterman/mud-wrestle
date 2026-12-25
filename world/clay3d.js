@@ -1,7 +1,7 @@
 // Clay for the 3D world: a matte material with thumbprints pressed into it, and a small
 // sculpting tool that fuses rolled and pinched lumps into one mesh.
 import * as THREE from 'three';
-import { clayTile, TILE } from '../claytile.js?v=1798240170';
+import { clayTile, TILE } from '../claytile.js?v=1798240564';
 
 let map;
 function tileMap() {
@@ -49,9 +49,13 @@ export function sculpt(list, { res = 40, wob = .06, seed = 1, k = .012 } = {}) {
   const P = list.flat(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const p of P) if (!p.o?.cut) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p.lo[i]); hi[i] = Math.max(hi[i], p.hi[i]); }
   const big = Math.max(...hi.map((v, i) => v - lo[i])), h = big / res, N = V(0, 0, 0); for (let i = 0; i < 3; i++) { lo[i] -= h * 3; N[i] = Math.ceil((hi[i] - lo[i]) / h) + 4; }
   const f1 = 9 / big, w = wob * big * .22, lumps = (x, y, z) => w * (Math.sin(x * f1 + seed) * Math.sin(y * f1 * 1.2 + seed * 2.1) * Math.sin(z * f1 + seed * .7) + .45 * Math.sin(x * f1 * 2.3 + z * f1 * 1.1 + seed) * Math.cos(y * f1 * 2.1 - x * f1 + seed));
-  const field = (x, y, z) => { let d = 1e9; const n = lumps(x, y, z); for (const p of P) { const e = p.d(x, y, z) + (p.o?.cut ? 0 : n), q = p.o?.k ?? k; if (p.o?.cut) { const t = Math.max(q - Math.abs(-e - d), 0) / q; d = Math.max(d, -e) + t * t * q * .25; } else if (d > 1e8) d = e; else { const t = Math.max(q - Math.abs(d - e), 0) / q; d = Math.min(d, e) - t * t * q * .25; } } return d; };
+  const field = (x, y, z) => { let d = 1e9; const n = lumps(x, y, z); for (const p of P) { const q = p.o?.k ?? k, box = Math.max(p.lo[0] - x, x - p.hi[0], p.lo[1] - y, y - p.hi[1], p.lo[2] - z, z - p.hi[2]); if (box > (p.o?.cut ? q - d : d + q + w * 1.5)) continue; const e = p.d(x, y, z) + (p.o?.cut ? 0 : n); if (p.o?.cut) { const t = Math.max(q - Math.abs(-e - d), 0) / q; d = Math.max(d, -e) + t * t * q * .25; } else if (d > 1e8) d = e; else { const t = Math.max(q - Math.abs(d - e), 0) / q; d = Math.min(d, e) - t * t * q * .25; } } return d; };
   const [nx, ny, nz] = N, F = new Float32Array(nx * ny * nz), id = (x, y, z) => x + nx * (y + ny * z);
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) F[id(x, y, z)] = field(lo[0] + x * h, lo[1] + y * h, lo[2] + z * h);
+  const S = 4;                              // work in blocks, and skip the ones nowhere near the surface
+  for (let Z = 0; Z < nz; Z += S) for (let Y = 0; Y < ny; Y += S) for (let X = 0; X < nx; X += S) {
+    const m = field(lo[0] + (X + 1.5) * h, lo[1] + (Y + 1.5) * h, lo[2] + (Z + 1.5) * h), far = Math.abs(m) > h * S * 1.5;
+    for (let z = Z; z < Math.min(nz, Z + S); z++) for (let y = Y; y < Math.min(ny, Y + S); y++) for (let x = X; x < Math.min(nx, X + S); x++) F[id(x, y, z)] = far ? m : field(lo[0] + x * h, lo[1] + y * h, lo[2] + z * h);
+  }
   const vi = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], col = [], idx = [], C = P.map(p => new THREE.Color(p.c));
   for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
     let sx = 0, sy = 0, sz = 0, n = 0; const v = (a, b, c) => F[id(x + a, y + b, z + c)];

@@ -1,55 +1,169 @@
-// Two giant hands. One holds out three parts on its palm, then both squeeze the chosen one into the character.
+// The giant clay hands. One sculpted hand with a skeleton, mirrored for the left, moved like a puppet:
+// every pose is held for a twelfth of a second. offer() brings a tray of parts, mold() squeezes one on.
 import * as THREE from 'three';
-import { clayMaterial, sculpt, ball, roll, rope } from './clay3d.js';
-const SKIN = '#c47b55', NAIL = '#dfa684';
-// A left hand, palm up (+y), fingers toward +z. curl bends the fingers up.
-function handGeometry(curl) {
-  const L = [], seg = (x, z, a, len, r, n = 3) => { const pts = [[x, 0, z]]; let ang = curl * .25; for (let i = 0; i < n; i++) { const l = len * [.44, .32, .24][i], p = pts[i]; pts.push([p[0] + Math.sin(a) * Math.cos(ang) * l, p[1] + Math.sin(ang) * l, p[2] + Math.cos(a) * Math.cos(ang) * l]); ang += curl; } return pts; };
-  L.push(ball(SKIN, [0, -.05, .05], .5, [1, .36, 1.02]), ball(SKIN, [-.24, .03, -.2], .27, [1, .62, 1.25], { k: .12 }), ball(SKIN, [.25, .02, -.18], .24, [1, .6, 1.3], { k: .12 }), ball(SKIN, [0, .0, .36], .4, [1.12, .36, .5], { k: .12 }));
-  [[-.34, .42, -.13, .66, .125], [-.115, .5, -.03, .76, .13], [.115, .48, .06, .7, .125], [.32, .38, .17, .54, .108]].forEach(([x, z, a, l, r]) => { const p = seg(x, z, a, l, r); L.push(rope(SKIN, p, [r * 1.05, r, r * .96, r * .88], { k: .06 })); for (const j of [1, 2]) L.push(ball(SKIN, p[j], r * 1.1, [1, .95, .8], { k: .05 })); const t = p[3], q = p[2], d = [t[0] - q[0], t[1] - q[1], t[2] - q[2]], dl = Math.hypot(...d); L.push(ball(NAIL, [t[0] + d[0] / dl * .02, t[1] + d[1] / dl * .02 - r * .74 * d[2] / dl, t[2] + d[2] / dl * .02 + r * .74 * d[1] / dl], r * .55, [1, .5, 1.1], { k: .01 })); });
-  L.push(rope(SKIN, [[-.36, .02, -.22], [-.62, .06 + curl * .06, .02], [-.72 + curl * .12, .1 + curl * .22, .32]], [.19, .145, .115], { k: .1 }), ball(NAIL, [-.78 + curl * .12, .04 + curl * .22, .37], .07, [.8, .7, 1.2], { k: .01 }));
-  L.push(roll(SKIN, [0, -.04, -.35], [0, -.08, -4.4], .3, .46, { k: .2 }));
-  return sculpt(L, { res: 178, k: .02, wob: .035 });
-}
-const ease = (a, b, k) => a + (b - a) * k;
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { clayMaterial, boilClay } from './clay.js?v=1798240564';
 
-export function createHands({ scene, camera, parts, emit }) {
-  const mat = clayMaterial({ vertexColors: true, scale: .8, depth: .06, mottle: .8 }), open = handGeometry(.13), cup = handGeometry(.42);
-  const mk = (g, mir) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.visible = false; if (mir) { m.scale.x = -1; } scene.add(m); return m; };
-  const tray = mk(open), left = mk(cup), right = mk(cup, true), held = [], waits = [];
-  const at = new THREE.Vector3(), R = new THREE.Vector3(), B = new THREE.Vector3(), U = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion();
-  let ids = [], out = 1, outGoal = 1, gap = 3, gapGoal = 3, t = 0;
-  const wait = s => new Promise(r => waits.push({ s, r })), base = [];
-  const aim = () => { R.setFromMatrixColumn(camera.matrixWorld, 0); R.y = 0; R.normalize(); B.crossVectors(U, R); };          // B points from the camera into the scene
-  const pose = (m, x, y, z) => { M.makeBasis(X.copy(x), Y.copy(y), Z.copy(z)); m.quaternion.setFromRotationMatrix(M); };
-  return {
-    offer(list, ch) {
-      held.splice(0).forEach(g => g.removeFromParent()); ids = list; ch.getWorldPosition(at); aim(); out = 1; outGoal = 0;
-      list.forEach((id, i) => { const g = parts.list.find(p => p.id === id).make(); g.scale.setScalar(1.35); g.userData.i = i; held.push(g); scene.add(g); }); emit('grab');
+const file = await new GLTFLoader().loadAsync(new URL('./hand.glb?v=1798240564', import.meta.url).href);
+const FPS = 12, CM = 1 / 7.6;                       // the hand is modelled in centimetres, 7.6 to a unit
+const info = (() => { let u; file.scene.traverse(o => { if (o.userData.poses) u = o.userData; }); return u; })();
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const pop = t => t >= 1 ? 1 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;      // arrives a little too far, then settles
+const mBasis = new THREE.Matrix4(), q1 = new THREE.Quaternion(), X = V(), Y = V(), Z = V(), v1 = V(), v2 = V();
+
+class Hand {
+  constructor(scene, material, left) {
+    this.root = new THREE.Group(); this.left = left;
+    this.body = clone(file.scene); this.body.scale.x = left ? -1 : 1;
+    this.body.traverse(o => { if (o.isMesh) { o.material = material; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    this.bones = info.bones.map(n => this.body.getObjectByName(n));
+    this.root.add(this.body); this.root.visible = false; scene.add(this.root);
+  }
+  /** Blend two named finger poses. */
+  pose(a, b = a, t = 0) {
+    this.bones.forEach((o, i) => { o.quaternion.fromArray(info.poses[a][i]); if (t) o.quaternion.slerp(q1.fromArray(info.poses[b][i]), t); });
+  }
+  /** Aim: fingers along `f`, palm facing `p`. `at` is where the palm point `grip` (cm, thumb side +x) ends up. */
+  place(at, f, p, scale, grip) {
+    Y.copy(f).normalize(); Z.copy(p).addScaledVector(Y, -p.dot(Y)).normalize(); X.crossVectors(Y, Z);
+    this.root.quaternion.setFromRotationMatrix(mBasis.makeBasis(X, Y, Z)); this.root.scale.setScalar(scale);
+    v1.set(grip[0] * (this.left ? -1 : 1), grip[1], grip[2]).multiplyScalar(CM * scale).applyQuaternion(this.root.quaternion);
+    this.root.position.copy(at).sub(v1);
+  }
+}
+
+export function createHands({ scene, camera, parts, emit = () => {} }) {
+  const skin = clayMaterial({ vertexColors: true, roughness: .62, size: .75, bump: 2.4, boil: .006 });
+  const tray = new Hand(scene, skin, true), pinch = new Hand(scene, skin, false);
+  const items = [];                                 // parts on offer: { id, g, home, size }
+  let mode = 'off', clock = 0, t = 0, frame = -1, who = null, chosen = -1, done = null, fired = {};
+  const right = V(), up = V(), out = V(), centre = V(), foot = V(), anchor = V(), a = V(), b = V(), f = V(), p = V();
+  let W = 1, k = 1;
+
+  function look() {                                 // everything is laid out in the camera's own frame, so it always fits
+    camera.updateMatrixWorld();
+    right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1); out.setFromMatrixColumn(camera.matrixWorld, 2);
+    who.getWorldPosition(foot);
+    const s = who.getWorldScale(v1).y;
+    centre.copy(foot); centre.y += .5 * s;
+    const far = Math.max(1.6, v2.copy(centre).sub(camera.position).dot(out) * -1), d = far * .8;
+    const tan = Math.tan(camera.fov * Math.PI / 360) / camera.zoom;
+    W = 2 * d * tan * Math.min(camera.aspect, .8); k = W * .30;                    // k: gap between offered parts
+    const mid = camera.aspect < .8 ? .30 : .38;                                       // height on screen, 0 middle to 1 top
+    anchor.copy(camera.position).addScaledVector(out, -d).addScaledVector(up, mid * d * tan);
+  }
+  const slot = (i, v) => v.copy(anchor).addScaledVector(right, (i - (items.length - 1) / 2) * k);
+  const clear = () => { items.splice(0).forEach(i => i.g.removeFromParent()); };
+
+  function layTray(slide, sway) {                   // slide 0 = off screen, 1 = in place
+    const s = k / (6.0 * CM);                         // the three parts sit on fingers, palm and wrist
+    a.copy(anchor).addScaledVector(up, -k * .47 + sway * k * .03).addScaledVector(right, (1 - slide) * W * 1.6).addScaledVector(up, (1 - slide) * W * .25);
+    f.copy(right).multiplyScalar(-1).addScaledVector(up, .05 + sway * .02);
+    p.copy(up).addScaledVector(out, .55);
+    tray.place(a, f, p, s, [0, 8.2, .8]);
+  }
+  function layItems(slide, sway, skip = -1) {
+    items.forEach((it, i) => {
+      if (i === skip) return;
+      slot(i, a).addScaledVector(right, (1 - slide) * W * 1.6).addScaledVector(up, (1 - slide) * W * .25 + sway * k * .03);
+      it.g.position.copy(a).addScaledVector(out, k * .12);
+      // turned to face the player, rocking so its shape reads
+      it.g.quaternion.copy(camera.quaternion).multiply(q1.setFromEuler(new THREE.Euler(.18, .5 * Math.sin(clock * 1.7 + i * 1.3), .05 * Math.sin(clock * 2.3 + i))));
+      it.g.scale.setScalar(it.size * k * .82);
+    });
+  }
+  function once(name, when, fn) { if (t >= when && !fired[name]) { fired[name] = 1; fn(); } }
+
+  const SQUEEZES = [.98, 1.28, 1.58, 1.88], ATTACH = 1.6, OPEN = 2.12, END = 2.75;
+  function molding() {
+    const it = items[chosen], sway = Math.sin(clock * 2);
+    const home = slot(chosen, b).clone();
+    // 1. the tray leaves while finger and thumb take the chosen part
+    const gone = ease((t - .42) / .35);
+    layTray(1 - gone, sway); layItems(1 - gone, sway, chosen);
+    const come = pop(Math.min(1, t / .30)), carry = ease((t - .42) / .42);
+    const head = v2.copy(centre).addScaledVector(up, .45); const target = V().lerpVectors(home, head, carry); target.addScaledVector(out, .25 * Math.sin(Math.PI * carry));
+    if (it) { it.g.visible = t < 1.02; it.g.position.copy(target); it.g.quaternion.copy(camera.quaternion); it.g.scale.setScalar(it.size * (k * .82 * (1 - carry) + .42 * carry)); }
+    // 2. both hands close round the character and knead
+    const close = ease((t - .74) / .26), open = pop(THREE.MathUtils.clamp((t - OPEN) / .30, 0, 1)), away = ease((t - OPEN - .18) / .42);
+    let press = 0; for (const s of SQUEEZES) press = Math.max(press, 1 - Math.min(1, Math.abs(t - s - .05) / .15));
+    const s = .66 * who.getWorldScale(v1).y, twist = Math.sin(t * 21) * .14 * close * (1 - open);
+    for (const h of [pinch, tray]) {
+      const side = h === pinch ? -1 : 1;
+      if (h === tray && t < .80) continue;
+      const gap = .40 - .15 * press + .8 * open;
+      const hold = V().copy(centre).addScaledVector(right, side * gap).addScaledVector(up, .12 + side * twist * .5 + .4 * open + 4.2 * away).addScaledVector(out, .16);
+      const fd = V(0, -1, 0).addScaledVector(right, -side * (.62 + .10 * press - .5 * open)).addScaledVector(out, side * twist - .12);
+      const pd = V().copy(right).multiplyScalar(-side).addScaledVector(up, -.45).addScaledVector(out, -.25 + .5 * open);
+      if (h === pinch) {
+        const from = V().copy(target).addScaledVector(up, (1 - come) * W * 1.3).addScaledVector(right, -(1 - come) * W * .6);
+        const pf = V(0, -1, 0).addScaledVector(right, .45).addScaledVector(out, -.12), pp = V().copy(right).addScaledVector(up, .45).addScaledVector(out, .25);
+        const tip = [2.9, 11.6, 5.1], c = close;
+        h.place(from.lerp(hold, c), pf.lerp(fd, c), pp.lerp(pd, c), THREE.MathUtils.lerp(Math.min(1, k / .62), s, c), tip.map((x, i) => x * (1 - c) + [.4, 8.2, 2.2][i] * c));
+        if (open > 0) h.pose('squeeze', 'splay', Math.min(1, open)); else if (c > 0) h.pose(c < 1 ? 'pinch' : 'grab', c < 1 ? 'grab' : 'squeeze', c < 1 ? c : press); else h.pose('grab', 'pinch', ease((t - .16) / .16));
+      } else {
+        hold.addScaledVector(right, (1 - ease((t - .80) / .20)) * W * 1.1);
+        h.root.visible = true; h.place(hold, fd, pd, s, [.4, 8.2, 2.2]);
+        if (open > 0) h.pose('squeeze', 'splay', Math.min(1, open)); else h.pose('grab', 'squeeze', press);
+      }
+    }
+    once('grab', .28, () => emit('grab'));
+    SQUEEZES.forEach((x, i) => once('s' + i, x, () => emit('squish')));
+    once('attach', ATTACH, () => { if (it) { parts.attach(who, it.id); it.g.removeFromParent(); } });
+    once('reveal', OPEN + .04, () => { emit('reveal'); const d = done; done = null; d && d(); });
+    if (t >= END) { mode = 'off'; clear(); tray.root.visible = pinch.root.visible = false; }
+  }
+
+  function draw() {
+    if (mode === 'off') return;
+    look();
+    if (mode === 'offer') {
+      const s = pop(Math.min(1, t / .42)), sway = Math.sin(clock * 2);
+      layTray(s, sway); layItems(s, sway); tray.pose('flat', 'rest', .35 + .25 * Math.sin(clock * 1.6));
+      once('grab', .33, () => emit('grab'));
+    } else if (mode === 'leave') {
+      const s = 1 - ease(t / .35); layTray(s, 0); layItems(s, 0);
+      if (t > .36) { mode = 'off'; clear(); tray.root.visible = pinch.root.visible = false; }
+    } else if (mode === 'mold') molding();
+  }
+
+  const go = m => { mode = m; t = 0; frame = -1; fired = {}; };
+  const api = {
+    ids: [],
+    offer(ids, character) {
+      const waiting = done; done = null; waiting && waiting();
+      clear(); who = character; api.ids = ids; chosen = -1;
+      ids.forEach((id, i) => {
+        const d = parts.list.find(x => x.id === id); if (!d) return;
+        const g = new THREE.Group(), m = d.make(); g.add(m); g.userData.i = i;
+        const box = new THREE.Box3().setFromObject(m), size = box.getSize(v1), mid = box.getCenter(v2);
+        m.position.copy(mid).negate(); items.push({ id, g, size: 1 / Math.max(size.x, size.y, size.z * .7) }); scene.add(g);
+      });
+      pinch.root.visible = false; tray.root.visible = true; go('offer'); draw();
     },
-    pick(rc) { let best = -1, bd = .3; for (const g of held) { const d = rc.ray.distanceToPoint(g.position); if (d < bd) { bd = d; best = g.userData.i; } } return best; },
-    async mold(i, ch) {
-      const id = ids[i], chosen = held.find(g => g.userData.i === i); held.forEach(g => { if (g !== chosen) g.visible = false; }); if (chosen) chosen.userData.drop = 0;
-      outGoal = 1; ch.getWorldPosition(at); aim(); gap = 3; gapGoal = .62; await wait(.42);
-      if (chosen) chosen.visible = false;
-      for (let k = 0; k < 4; k++) { gapGoal = .34; emit('squish'); await wait(.11); gapGoal = .56; await wait(.1); }
-      if (id) parts.attach(ch, id); emit('reveal'); gapGoal = 3.4;
+    /** Which offered part a tap hits: 0, 1, 2, or -1. */
+    pick(raycaster) {
+      if (mode !== 'offer') return -1;
+      let best = -1, near = k * .52;
+      items.forEach((it, i) => { const d = raycaster.ray.distanceToPoint(it.g.position); if (d < near) { near = d; best = i; } });
+      return best;
     },
-    dismiss() { held.splice(0).forEach(g => g.removeFromParent()); outGoal = 1; gapGoal = 3.4; },
+    /** Where each part is on screen, 0..1 from the top left, for drawing name tags. */
+    screen: () => items.map(it => { v1.copy(it.g.position).project(camera); return { id: it.id, x: v1.x / 2 + .5, y: .5 - v1.y / 2 }; }),
+    /** Resolves when the hands open and the new look shows. They finish leaving on their own. */
+    mold(i, character) {
+      if (character) who = character;
+      chosen = i; pinch.root.visible = true; go('mold');
+      return new Promise(r => { done = r; });
+    },
+    dismiss() { if (mode === 'offer') go('leave'); },
     update(dt) {
-      t += dt; for (const w of [...waits]) if ((w.s -= dt) <= 0) { waits.splice(waits.indexOf(w), 1); w.r(); }
-      out = ease(out, outGoal, 1 - Math.exp(-6 * dt)); gap = ease(gap, gapGoal, 1 - Math.exp(-16 * dt));
-      const s = Math.floor(t * 12) / 12;                                       // stop motion, like the characters
-      tray.visible = out < .97; left.visible = right.visible = gap < 3;
-      if (tray.visible) {                                                      // palm tipped toward the camera, arm reaching in from behind and above
-        aim(); const tip = .62 + Math.sin(s * 2) * .02; Z.copy(B).multiplyScalar(-Math.cos(tip)).addScaledVector(U, -Math.sin(tip)); Y.copy(U).multiplyScalar(Math.cos(tip)).addScaledVector(B, -Math.sin(tip)); X.crossVectors(Y, Z);
-        pose(tray, X, Y, Z); tray.scale.setScalar(1.12); tray.position.copy(at).addScaledVector(U, 1.62 + out * 2.6 + Math.sin(s * 2.4) * .012).addScaledVector(B, .55 + out * 1.4);
-        held.forEach((g, i) => { if (!g.visible) return; if (g.userData.drop !== undefined) { g.userData.drop += dt * 3; g.position.y -= dt * 2.2; return; } g.position.copy(tray.position).addScaledVector(R, (i - 1) * .4).addScaledVector(Y, .24).addScaledVector(Z, .16 - Math.abs(i - 1) * .1); g.rotation.set(0, Math.atan2(-B.x, -B.z) + Math.sin(s * 1.6 + i * 2) * .5, 0); });
-      }
-      if (left.visible) for (const [m, d] of [[left, -1], [right, 1]]) {      // cupped round the character from both sides
-        Y.copy(R).multiplyScalar(-d); Z.copy(U).multiplyScalar(-.86).addScaledVector(B, -.35).normalize(); Y.addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z); if (d > 0) { M.makeBasis(X, Y, Z); m.quaternion.setFromRotationMatrix(M); m.scale.set(-1, 1, 1); } else { pose(m, X, Y, Z); m.scale.setScalar(1); }
-        m.position.copy(at).addScaledVector(R, d * gap).addScaledVector(U, .82 + (gap > .7 ? (gap - .7) * .5 : 0)).addScaledVector(B, .02);
-      }
+      clock += dt; t += dt;
+      const n = Math.floor(clock * FPS);
+      if (n !== frame) { frame = n; boilClay(n); draw(); }
     },
   };
+  return api;
 }

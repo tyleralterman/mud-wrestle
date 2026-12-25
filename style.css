@@ -106,3 +106,47 @@ h1 { background-image: var(--clay), linear-gradient(#ffd9b0, #d9713d); }
 #finder { filter: drop-shadow(0 3px 0 var(--ink)) drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)); animation: bob .7s infinite alternate steps(4); } #finder.close { animation-duration: .25s; } @keyframes bob { to { translate: 0 -9px; } }
 #wipe { inset: -10%; background: var(--clay) 0 0 / 230px, #5b321d; clip-path: circle(0 at 50% 50%); transition: clip-path .38s steps(6); z-index: 8; } #wipe.on { clip-path: circle(80% at 50% 50%); }
 #nextButtons { display: grid; gap: 11px; } #nextWait { margin: 0 0 8px; }
+
+/* Place names on the view over the land: clay signs, one colour per place. */
+#signs { position: fixed; inset: 0; pointer-events: none; }
+.sign { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; white-space: nowrap; min-height: 58px; padding: 10px 20px 15px; font: 400 25px/1.1 'Chango', 'Baloo 2', sans-serif; color: var(--ink); border-radius: 26px 22px 28px 20px / 24px 28px 22px 26px; background: var(--clay) 0 0 / 230px, var(--c, #ffeccb); box-shadow: inset 3px 4px 5px #fff9, inset -4px -8px 9px #7a451e88, 0 5px 0 var(--ink); transition: scale .22s cubic-bezier(.2, 2, .4, 1), opacity .25s; }
+.sign::after { content: ''; position: absolute; left: 50%; top: calc(100% + 3px); width: 15px; height: 24px; margin-left: -8px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 62% 100%, 38% 100%); }
+.sign.pit { --c: #e9a878; } .sign.swamp { --c: #b9c65a; } .sign.dunes { --c: #ffc65a; } .sign.flats { --c: #f47a55; }
+.sign:active { transform: translate(-50%, -100%); scale: 1.06 .9; } .sign.yes { scale: 1.22; } .sign.no { opacity: 0; scale: .6; }
+#signs:not(.idle) .sign:not(.yes):not(.no) { animation: signs 1s infinite alternate steps(5); } @keyframes signs { to { translate: 0 -7px; } }
+#signs:not([hidden]) ~ #status { bottom: calc(34px + var(--sb)); }
+@media (orientation: landscape) { .sign::after { display: none; } }
+
+/* ---------- Made of clay ----------
+   clay.js sculpts everything below. These variables say what each thing is made of; the rules above still set size and place. */
+html { background: var(--clay) 0 0 / 250px, #6b3a20; } body { background: none; }
+.dressed { isolation: isolate; background: none !important; box-shadow: none !important; border: 0 !important; text-shadow: none !important; filter: none !important; clip-path: none !important; color: transparent !important; -webkit-text-stroke: 0 !important; text-decoration: none !important; }
+.dressed > b, .dressed > small, .dressed > span { color: transparent !important; } .dressed svg { visibility: hidden; } .dressed::after { display: none !important; }
+canvas.clay-face { position: absolute; inset: auto; left: -14px; top: -14px; z-index: -1; pointer-events: none; }
+.move, .big, .plain, .pick, .sheet, #labels button, #stake, h1, .ask, .side b, .pips i, #inviteText, #url, #nextWait, #boom b, #boom span, #finder i, #bar, #bar i { position: relative; }
+#finder { filter: none; }
+
+.sheet { --slab: #eccf9c; --round: 38; --puff: 15; }
+.big { --slab: #f4bd35; --round: 28; --puff: 12; } .big.alt { --slab: #7fbf9b; }
+.plain { --slab: #dcb27a; --round: 20; --puff: 8; margin: 2px 40px 4px; padding: 9px 10px 11px; }
+.pick { --slab: #dcb27a; --round: 24; --puff: 10; } .pick[aria-pressed=true] { --slab: #c25f35; --face: #fff0d0; }
+.move { --slab: var(--c); --round: 26; --puff: 13; }
+#labels button { --slab: #eccf9c; --round: 22; --puff: 11; font: 400 19px/1.08 'Chango', 'Baloo 2', sans-serif; }
+#stake { --slab: #d8472a; --face: #fff0d0; --round: 18; --puff: 8; }
+#lost, #bubble { --slab: #f6e2bb; --round: 22; --puff: 9; } #bubble { --tail: 1; }
+#status, .side b { --face: #fff0d0; --back: #4a2212; } #status { padding: 0 20px; }
+#boom b { --face: #ffc42e; --back: #4a2212; } #boom span { --slab: #4a2212; --face: #fff0d0; --round: 16; --puff: 8; }
+h1 { --face: #f3a04a; --back: #4a2212; }
+.tell { --face: var(--c); --back: #4a2212; }
+.pips i { --shape: ball; --face: #7b4a2e; --back: #4a2212; --puff: 5; } .pips i.on { --face: #ffc42e; --puff: 14; }
+#finder i { --shape: arrow; --face: #ffc42e; --back: #4a2212; --puff: 9; }
+#stick { --shape: ball; --face: #8f5230; --puff: 16; } #stick i { --shape: ball; --face: #f3dcae; --puff: 26; }
+#bar { --slab: #4a2212; --round: 15; --puff: 7; } #bar i { --slab: #ffc42e; --round: 11; --puff: 9; }
+.sign { --slab: var(--c); --round: 26; --puff: 12; --tail: 1; position: absolute; }
+.print { width: 60px; height: 70px; border-radius: 0; background: var(--thumb) center / contain no-repeat; }
+#wipe { inset: 0; background: none; clip-path: none !important; transition: none; overflow: hidden; } #wipe.on { clip-path: none; }
+#wipe i { position: absolute; background: center / contain no-repeat; transform: rotate(var(--a)) scale(0); transition: transform .2s steps(4); } #wipe.on i { transform: rotate(var(--a)) scale(1); }
+.ask, #inviteText, #url, #nextWait { --slab: ; --puff: ; }
+.sheet > *, .pips i, .side b { --tail: ; }
+.locked .move { opacity: 1; transform: translateY(76px) scale(.9); filter: brightness(.55); } .locked .move.on { filter: none; }
+@keyframes boom { 0% { opacity: 1; transform: scale(2.6) rotate(-9deg); } 9% { transform: scale(.86, 1.12) rotate(3deg); } 16% { transform: scale(1.12, .92) rotate(-3deg); } 24%, 82% { opacity: 1; transform: rotate(-2deg); } 90% { transform: scale(1.12, .8); } 100% { opacity: 1; transform: scale(0); } }
