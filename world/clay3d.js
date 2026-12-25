@@ -1,7 +1,7 @@
 // Clay for the 3D world: a matte material with thumbprints pressed into it, and a small
 // sculpting tool that fuses rolled and pinched lumps into one mesh.
 import * as THREE from 'three';
-import { clayTile, TILE } from '../claytile.js?v=1798240564';
+import { clayTile, TILE } from '../claytile.js?v=1798240626';
 
 let map;
 function tileMap() {

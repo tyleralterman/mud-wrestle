@@ -1,7 +1,7 @@
 // The big clay land around the Mud Pit. Plain on purpose until T-Dog picks a look: change COLOURS and the landmark makers.
 // The pit itself (about 17 units round the origin), lights, sky and splats belong to the world module.
 import * as THREE from 'three';
-import { clayMaterial } from './clay3d.js';
+import { clayMaterial } from './clay3d.js?v=1798240626';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const ZONES = {
