@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Giant, KINDS, HOLD, BACK, loadGiant, clamp, smooth, wrap } from './giant.js?v=1798241220';
 import { Dirt } from './dirt.js?v=1798241220';
 
-const HIDE_AFTER = 1.1, RESCUE_NEAR = 1.7, RESCUE_TIME = .8, SAFE_AFTER = 5, ALONE = 25, MODES = ['far', 'hunt', 'search', 'fed'];
+const HIDE_AFTER = 1.1, RESCUE_NEAR = 1.7, RESCUE_TIME = .8, SAFE_AFTER = 5, ALONE = 25, SOLO = 4, MODES = ['far', 'hunt', 'search', 'fed'];
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 
 export function create(game) {
@@ -19,6 +19,7 @@ export function create(game) {
   const snd = (n, o) => { try { return sfx.play(n, o); } catch { return null; } };
   const pan = p => { const v = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0); return clamp((v.x * (p.x - camera.position.x) + v.z * (p.z - camera.position.z)) / 14, -.8, .8); };
   const rumble = (p, k) => { const d = F.me ? dist(p, F.me.pos) : 30, w = k * Math.exp(-d / 17); rig.shake(w); return w; };
+  const who = () => game.alone ? ['me'] : ['me', 'them'];       // exploring by yourself, the partner is hidden and doesn't count
   const fresh = () => ({ s: 'up', still: 0, t: 0, help: 0, safe: 0, k: 0, bold: Math.random() });
 
   /* ---------- what players do ---------- */
@@ -44,22 +45,22 @@ export function create(game) {
     note();
   }
   function note() {                                      // the only words: who needs a hand
-    const name = F.them?.cast.name; if (!zone) return;
+    const name = F.them?.cast.name; if (!zone || game.alone) return;
     game.status?.(P.me.s === 'down' ? P.them.s === 'down' ? '' : `${name} can save you` : P.them.s === 'down' ? `Go save ${name}!` : '');
   }
   function players(dt, s) {
-    for (const w of ['me', 'them']) {
+    for (const w of who()) {
       const p = P[w], q = P[w === 'me' ? 'them' : 'me'], f = F[w], v = w === 'me' ? s.vMe : s.vThem; p.v = v; p.t += dt; p.safe = Math.max(0, p.safe - dt);
       if (w === 'them' && !s.local) continue;            // the other phone tells us
       if (p.s === 'up') { p.still = v < .06 && f.lift <= 0 ? p.still + dt : 0; if (p.still > HIDE_AFTER && T > 3) turnTo(w, 'hide'); }
       else if (p.s === 'hide') { if (v > .1 || f.lift > 0) turnTo(w, 'up'); }
       else {
-        p.help = q.s !== 'down' && dist(F.me.pos, F.them.pos) < RESCUE_NEAR && p.t > .8 ? p.help + dt : Math.max(0, p.help - dt);
+        p.help = !game.alone && q.s !== 'down' && dist(F.me.pos, F.them.pos) < RESCUE_NEAR && p.t > .8 ? p.help + dt : Math.max(0, p.help - dt);
         if (p.help > 0) f.squash(Math.sin(T * 26) * .5);      // wobbles while being pulled out
-        if (p.help > RESCUE_TIME || p.t > ALONE) { turnTo(w, 'up'); note(); if (w === 'me' || s.local) game.boom?.('SAVED!'); }
+        if (p.help > RESCUE_TIME || p.t > (game.alone ? SOLO : ALONE)) { turnTo(w, 'up'); note(); if (!game.alone && (w === 'me' || s.local)) game.boom?.('SAVED!'); }
       }
     }
-    if (P.me.s === 'down' && P.them.s === 'down') {
+    if (!game.alone && P.me.s === 'down' && P.them.s === 'down') {
       both += dt; if (both > 1.8 && (game.host || s.local)) { both = -99; if (api.onBothSplatted) api.onBothSplatted(); else if (game.travel && game.explore) game.travel('pit'); else home(); }
     } else both = 0;
   }
@@ -75,10 +76,10 @@ export function create(game) {
   function think(dt) {
     const K = giant.K, S = cur; ai.left -= dt; ai.cool -= dt; giant.vel = null;
     if (S) return;                                       // committed to a strike
-    let who = null, best = 1e9; for (const w of ['me', 'them']) if (awake(w)) { const d = dist(F[w].pos, giant.pos) - (w === ai.prey ? 5 : 0); if (d < best) { best = d; who = w; } }
-    if (ai.mode === 'far' || ai.mode === 'fed') { if (ai.left <= 0 && who) { goMode('hunt', 99); ai.prey = who; ai.cool = 2; call(); } }
-    else if (ai.mode === 'hunt') { if (!who) { goMode('search', 5 + Math.random() * 2); } else { ai.prey = who; ai.seen = { x: F[who].pos.x, z: F[who].pos.z }; } }
-    else if (ai.mode === 'search') { if (who && ai.left < 4.4) { goMode('hunt', 99); ai.cool = Math.max(ai.cool, 1.4); } else if (ai.left <= 0) { goMode('far', 9 + Math.random() * 4); ai.goal = away(ai.seen || giant.pos, zone.radius + 14); } }
+    let prey = null, best = 1e9; for (const w of who()) if (awake(w)) { const d = dist(F[w].pos, giant.pos) - (w === ai.prey ? 5 : 0); if (d < best) { best = d; prey = w; } }
+    if (ai.mode === 'far' || ai.mode === 'fed') { if (ai.left <= 0 && prey) { goMode('hunt', 99); ai.prey = prey; ai.cool = 2; call(); } }
+    else if (ai.mode === 'hunt') { if (!prey) { goMode('search', 5 + Math.random() * 2); } else { ai.prey = prey; ai.seen = { x: F[prey].pos.x, z: F[prey].pos.z }; } }
+    else if (ai.mode === 'search') { if (prey && ai.left < 4.4) { goMode('hunt', 99); ai.cool = Math.max(ai.cool, 1.4); } else if (ai.left <= 0) { goMode('far', 9 + Math.random() * 4); ai.goal = away(ai.seen || giant.pos, zone.radius + 14); } }
     const goal = ai.mode === 'hunt' || ai.mode === 'search' ? ai.seen : ai.goal; if (!goal) return;
     const dx = goal.x - giant.pos.x, dz = goal.z - giant.pos.z, d = Math.hypot(dx, dz), want = ai.mode === 'hunt' || ai.mode === 'search' ? K.reach : 0, to = Math.atan2(dx, dz), off = wrap(to - giant.yaw);
     giant.yaw = wrap(giant.yaw + clamp(off, -K.turn * dt, K.turn * dt));
@@ -107,9 +108,9 @@ export function create(game) {
       const w = rumble(S.at, 1.3); if (w > .3) { rig.punch(3 * w); buzz([50, 30, 80]); if (dist(S.at, F.me.pos) < 7) { game.world.splat.lens(.7); clock.freeze(.07); } }
       snd('giant_slam', { power: clamp(1.25 - dist(S.at, F.me.pos) / 26, .3, 1), pan: pan(S.at) });
       let got = false;
-      for (const who of s.local ? ['me', 'them'] : ['me']) {
-        const d = dist(F[who].pos, S.at); if (d > K.r) continue; const p = P[who];
-        if (p.s === 'up' && p.safe <= 0) { splatted(who); got = true; } else if (p.s === 'hide') F[who].squash(-10);      // a mud pile only gets flatter
+      for (const w of s.local ? who() : ['me']) {
+        const d = dist(F[w].pos, S.at); if (d > K.r) continue; const p = P[w];
+        if (p.s === 'up' && p.safe <= 0) { splatted(w); got = true; } else if (p.s === 'hide') F[w].squash(-10);      // a mud pile only gets flatter
       }
       if (got) ate();
       else if (dist(F.me.pos, S.at) < K.r + 3 && P.me.s !== 'down') F.me.squash(6);
@@ -142,7 +143,7 @@ export function create(game) {
     }
     if (ai.mode === 'fed' && giant.kind === 'worm' && !cur) giant.upGoal = 0;
     if (ai.mode === 'far' && giant.kind === 'worm' && !cur) giant.upGoal = T < 5 || ai.left < 5 && ai.left > 1.2 ? 1 : 0;      // rears up far off, looks for you, then dives
-    const prey = awake('me') || !awake('them') ? F.me : F.them; giant.look = ai.mode === 'far' || ai.mode === 'search' && Math.sin(T * 1.1) > 0 ? null : prey.pos;
+    const prey = game.alone || awake('me') || !awake('them') ? F.me : F.them; giant.look = ai.mode === 'far' || ai.mode === 'search' && Math.sin(T * 1.1) > 0 ? null : prey.pos;
     strike(dt, s); giant.update(dt); dirt.update(dt, giant, camera);
     if (giant.kind === 'worm' && giant.up < .1) { step += Math.hypot(giant.vel?.x || 0, giant.vel?.z || 0) * dt; if (step > 1.6) { step = 0; rumble(giant.pos, .25); } }
     breath?.set?.(clamp(1.1 - dist(giant.pos, F.me.pos) / 34) * .8, pan(giant.pos));
@@ -159,9 +160,9 @@ export function create(game) {
       P.me = fresh(); P.them = fresh();
       giant = new Giant(kind, gltf, ground, {
         step: (p, k) => { const w = rumble(p, .75 * k); snd('giant_step', { power: clamp(1.1 - dist(p, F.me.pos) / 45, .12, 1) * k, pan: pan(p) }); dirt?.foot(p, k); if (w > .3) F.me.squash(-2.5); },
-        avoid: p => { for (const w of ['me', 'them']) { const d = dist(p, F[w].pos); if (d < 3.4) { const k = 3.4 / (d || 1); p.x = F[w].pos.x + (p.x - F[w].pos.x) * k; p.z = F[w].pos.z + (p.z - F[w].pos.z) * k; } } },
+        avoid: p => { for (const w of who()) { const d = dist(p, F[w].pos); if (d < 3.4) { const k = 3.4 / (d || 1); p.x = F[w].pos.x + (p.x - F[w].pos.x) * k; p.z = F[w].pos.z + (p.z - F[w].pos.z) * k; } } },
       });
-      dirt = new Dirt(scene, ground, kind, z.ground); const a = Math.atan2(F.me.pos.x + F.them.pos.x - 2 * zone.centre[0], F.me.pos.z + F.them.pos.z - 2 * zone.centre[1]) + Math.PI + (z.turn || 0), r = zone.radius + 9;
+      dirt = new Dirt(scene, ground, kind, z.ground); const a = Math.atan2(who().reduce((n, w) => n + F[w].pos.x - zone.centre[0], 0), who().reduce((n, w) => n + F[w].pos.z - zone.centre[1], 0)) + Math.PI + (z.turn || 0), r = zone.radius + 9;
       giant.place(zone.centre[0] + Math.sin(a) * r, zone.centre[1] + Math.cos(a) * r, a + Math.PI); if (kind === 'worm') giant.up = giant.upGoal = 1;
       Object.assign(ai, { mode: 'far', left: 5, cool: 3, prey: null, seen: null, goal: null }); scene.add(giant.root); giant.pose();
       far0 = camera.far; if (camera.far < 160) { camera.far = 160; camera.updateProjectionMatrix(); }
@@ -190,7 +191,7 @@ export function create(game) {
     update(dt, phase) { for (const d of distant) d.update(dt); if (zone && phase && !['roam', 'moving', 'bump', 'fly', 'travel'].includes(phase)) api.leave(); },
     stuck: w => api.isDown(w),
     // Finding each other ends the hunt with a wrestle, but not in the first moments, mid-strike or right after a rescue.
-    busy: () => !!zone && (T < 25 || !!cur && cur.t < giant.K.warn + 1 || P.me.safe > SAFE_AFTER - 3 || P.them.safe > SAFE_AFTER - 3),
+    busy: () => !!zone && !game.alone && (T < 25 || !!cur && cur.t < giant.K.warn + 1 || P.me.safe > SAFE_AFTER - 3 || P.them.safe > SAFE_AFTER - 3),
     wire() {
       if (!zone || !giant) return undefined; const p = ['up', 'hide', 'down'].indexOf(P.me.s), r = x => +x.toFixed(2); if (!game.host) return [p];
       return [p, r(giant.pos.x), r(giant.pos.z), r(giant.yaw), MODES.indexOf(ai.mode), ...(cur ? [cur.n, r(cur.x), r(cur.z), r(cur.t)] : [])];
@@ -204,7 +205,7 @@ export function create(game) {
       else if (cur && m[5] === cur.n && !cur.done && m[8] < giant.K.warn - .3 && Math.abs(m[8] + .07 - cur.t) > .3) cur.t = m[8] + .07;
     },
     botGoal() {                                          // practice partner: comes to help, and usually minds the shadow
-      if (!zone) return null; const b = F.them.pos;
+      if (!zone || game.alone) return null; const b = F.them.pos;
       if (cur && !cur.done && P.them.bold > .3 && dist(b, cur.at) < giant.K.r + 1) { const d = dist(b, cur.at) || 1; return [cur.x + (b.x - cur.x) / d * (giant.K.r + 3), cur.z + (b.z - cur.z) / d * (giant.K.r + 3)]; }
       if (cur?.done) P.them.bold = Math.random();
       if (P.me.s === 'down') return cur && dist(F.me.pos, cur.at) < giant.K.r + 1 && !cur.done ? [b.x, b.z] : [F.me.pos.x, F.me.pos.z];
