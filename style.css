@@ -37,7 +37,7 @@ button:focus-visible { outline: 4px solid var(--hot); outline-offset: 2px; }
 #boom span { display: inline-block; margin-top: 8px; font-size: 20px; color: var(--cream); background: var(--ink); padding: 3px 16px; border-radius: 16px 20px 14px 22px; }
 #boom.go { animation: boom 1.35s cubic-bezier(.2, .9, .3, 1); }
 @keyframes boom { 0% { opacity: 0; transform: scale(2.6) rotate(-9deg); } 9% { opacity: 1; transform: scale(.86, 1.12) rotate(3deg); } 16% { transform: scale(1.12, .92) rotate(-3deg); } 24%, 78% { opacity: 1; transform: rotate(-2deg); } 100% { opacity: 0; transform: translateY(-26px) scale(.95); } }
-#bubble { position: fixed; max-width: min(270px, 72vw); padding: 9px 15px; background: #fff7e6; border-radius: 24px 20px 26px 18px; transform: translate(-50%, -100%) scale(.3); transform-origin: 50% 110%; opacity: 0; transition: transform .22s cubic-bezier(.2, 1.8, .4, 1), opacity .12s; text-align: center; box-shadow: 0 4px 0 var(--ink); }
+#bubble { position: fixed; width: max-content; max-width: min(270px, 72vw); padding: 9px 15px; background: #fff7e6; border-radius: 24px 20px 26px 18px; transform: translate(-50%, -100%) scale(.3); transform-origin: 50% 110%; opacity: 0; transition: transform .22s cubic-bezier(.2, 1.8, .4, 1), opacity .12s; text-align: center; box-shadow: 0 4px 0 var(--ink); }
 #bubble::after { content: ''; position: absolute; left: 50%; top: 100%; margin: -2px 0 0 -9px; border: 9px solid transparent; border-top: 13px solid #fff7e6; }
 #bubble.on { opacity: 1; transform: translate(-50%, -100%); }
 .print { position: fixed; width: 58px; height: 70px; margin: -35px 0 0 -29px; border-radius: 50%; background: repeating-radial-gradient(ellipse at 50% 60%, #ffe2b5 0 3px, transparent 3px 7px); animation: print .45s forwards; }

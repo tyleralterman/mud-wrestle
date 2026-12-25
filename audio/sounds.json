@@ -203,6 +203,79 @@
      24.15
     ]
    }
+  ],
+  "giant_step": [
+   {
+    "file": "giant_step_1.mp3"
+   },
+   {
+    "file": "giant_step_2.mp3"
+   },
+   {
+    "file": "giant_step_3.mp3"
+   }
+  ],
+  "giant_slam": [
+   {
+    "file": "giant_slam_1.mp3"
+   },
+   {
+    "file": "giant_slam_2.mp3"
+   }
+  ],
+  "giant_warn": [
+   {
+    "file": "giant_warn_1.mp3"
+   }
+  ],
+  "giant_call_longlegs": [
+   {
+    "file": "giant_call_longlegs_1.mp3"
+   }
+  ],
+  "giant_call_worm": [
+   {
+    "file": "giant_call_worm_1.mp3"
+   }
+  ],
+  "giant_call_gulp": [
+   {
+    "file": "giant_call_gulp_1.mp3"
+   }
+  ],
+  "giant_call_choir": [
+   {
+    "file": "giant_call_choir_1.mp3"
+   }
+  ],
+  "giant_call_beak": [
+   {
+    "file": "giant_call_beak_1.mp3"
+   }
+  ],
+  "giant_near": [
+   {
+    "file": "giant_near_1.mp3",
+    "loop": [
+     0.15,
+     8.15
+    ]
+   }
+  ],
+  "hide_melt": [
+   {
+    "file": "hide_melt_1.mp3"
+   }
+  ],
+  "hide_pop": [
+   {
+    "file": "hide_pop_1.mp3"
+   }
+  ],
+  "rescue": [
+   {
+    "file": "rescue_1.mp3"
+   }
   ]
  },
  "voice": {

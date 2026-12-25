@@ -9,9 +9,9 @@
   const THUMP = {
     shove: [0.45, 210, 85, 0.16], grab: [0.3, 160, 80, 0.12], hit_light: [0.35, 230, 100, 0.1],
     hit_heavy: [0.75, 220, 70, 0.24], slam: [0.85, 200, 60, 0.32], clash: [0.6, 260, 90, 0.18],
-    clash_double: [0.7, 260, 80, 0.25], ko: [1, 220, 50, 0.6],
+    clash_double: [0.7, 260, 80, 0.25], ko: [1, 220, 50, 0.6], giant_step: [0.8, 180, 65, 0.4], giant_slam: [1, 210, 50, 0.7],
   };
-  const LOOPS = { ambience: 0.5, heartbeat: 0.6 };
+  const LOOPS = { ambience: 0.5, heartbeat: 0.6, giant_near: 0.8 }; // loudness of each loop at full level
   const GAP = 35; // ms: the same sound asked for twice within this counts once
 
   window.createMudAudio = function ({ baseUrl = '', volume = 1 } = {}) {
@@ -86,12 +86,12 @@
     function voiceOf(sound, bus, { gain, rate, pan, when }) {
       const src = ctx.createBufferSource(); src.buffer = sound.buf; src.playbackRate.value = rate;
       const g = ctx.createGain(); g.gain.value = gain; src.connect(g);
-      let out = g;
-      if (pan && ctx.createStereoPanner) { out = ctx.createStereoPanner(); out.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(out); }
+      let out = g, panner = null;
+      if (pan && ctx.createStereoPanner) { out = panner = ctx.createStereoPanner(); out.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(out); }
       out.connect(bus);
       if (sound.loop) { src.loop = true; [src.loopStart, src.loopEnd] = sound.loop; src.start(when, sound.loop[0]); }
       else src.start(when, sound.start);
-      return { src, g };
+      return { src, g, panner };
     }
 
     function thump(name, power, when) {
@@ -106,28 +106,38 @@
       o.start(when); o.stop(when + len);
     }
 
-    const silent = { stop() {} };
+    const silent = { stop() {}, set() {} };
 
-    function play(name, { power = 0.7, pan = 0, delay = 0 } = {}) {
+    function play(name, { power, pan = 0, delay = 0 } = {}) {
       if (!ready()) return silent;
       const now = performance.now();
       if (!LOOPS[name] && delay === 0) {
         if (now - (lastAt[name] || -1e9) < GAP) return silent;
         lastAt[name] = now;
       }
-      if (loops[name]) return loops[name];
+      if (loops[name]) { if (power !== undefined) loops[name].set(power, pan); return loops[name]; }
       const sound = pick(name, index.sfx[name]);
       if (!sound) return silent;
-      const p = Math.max(0, Math.min(1, power)), when = ctx.currentTime + delay;
+      const p = Math.max(0, Math.min(1, power === undefined ? 0.7 : power)), when = ctx.currentTime + delay;
       if (sound.loop) {
-        const v = voiceOf(sound, bed, { gain: 0, rate: 1, pan, when });
-        v.g.gain.setTargetAtTime(LOOPS[name] || 0.5, when, 0.15);
-        return (loops[name] = { stop() {
-          if (loops[name] !== this) return;
-          delete loops[name];
-          v.g.gain.cancelScheduledValues(ctx.currentTime);
-          v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); v.src.stop(ctx.currentTime + 0.6);
-        } });
+        const v = voiceOf(sound, bed, { gain: 0, rate: 1, pan: pan || 1e-6, when });
+        const loop = (loops[name] = {
+          // set(0..1, pan): change a loop while it plays, e.g. every frame as a giant gets closer
+          set(level, side) {
+            if (loops[name] !== loop) return;
+            const t = ctx.currentTime;
+            v.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * (LOOPS[name] || 0.5), t, 0.15);
+            if (side !== undefined && v.panner) v.panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, side)), t, 0.1);
+          },
+          stop() {
+            if (loops[name] !== loop) return;
+            delete loops[name];
+            v.g.gain.cancelScheduledValues(ctx.currentTime);
+            v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); v.src.stop(ctx.currentTime + 0.6);
+          },
+        });
+        loop.set(power === undefined ? 1 : power);
+        return loop;
       }
       // Harder means louder and a touch deeper; plus a little random pitch so repeats never sound stamped.
       const rate = (1.08 - 0.14 * p) * (0.95 + Math.random() * 0.1);
