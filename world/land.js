@@ -17,7 +17,7 @@ for (const z of others) { const [x, y] = z.centre, r = z.radius * .5; z.spawns =
 
 // Lumpy hills, flat enough to stroll in the zones, with a raised lip so each one feels like a place.
 function hills(x, z) {
-  return 1.2 + 2.6 * Math.sin(x * .07 + 1) * Math.cos(z * .06) + 1.5 * Math.sin(x * .15 - z * .11) + .55 * Math.sin(x * .33 + z * .27) + step(Math.abs(x), 45, 95) * 9;
+  return 1.2 + 2.6 * Math.sin(x * .07 + 1) * Math.cos(z * .06) + 1.5 * Math.sin(x * .15 - z * .11) + .55 * Math.sin(x * .33 + z * .27) + step(Math.abs(x), 40, 85) * 9;
 }
 const POOLS = [[-3, 5, 2.1], [4, 1, 1.7], [-7, -2, 1.9], [9, 6, 1.6], [1, -5.5, 1.5], [-1, 10.5, 1.4]].map(([x, z, r]) => [ZONES.swamp.centre[0] + x, ZONES.swamp.centre[1] + z, r]);
 const floor = {
@@ -59,12 +59,12 @@ export function createLand({ scene }) {
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); return m;
   }
   const cellIn = (x, z, o) => Math.abs(x - o.centre[0]) < o.radius + 1 && Math.abs(z - o.centre[1]) < o.radius + 1;   // the two sheets overlap, so no gap shows
-  sheet(-120, 120, -220, 60, 2, (x, z) => Math.hypot(x, z) > PIT - 1 && !others.some(o => cellIn(x, z, o)), far);
-  for (const o of others) { const [x, z] = o.centre, r = o.radius + 4; sheet(x - r, x + r, z - r, z + r, .5, () => true, floorClay); }   // even centres and radii keep the edges on the big sheet's grid
+  sheet(-90, 90, -204, 48, 2, (x, z) => Math.hypot(x, z) > PIT - 1 && !others.some(o => cellIn(x, z, o)), far);
+  for (const o of others) { const [x, z] = o.centre, r = o.radius + 4; sheet(x - r, x + r, z - r, z + r, .8, () => true, floorClay); }
 
   /* ---------- lumps: every prop is a squashed, dented ball or roll of clay, merged into one mesh per place ---------- */
   const round = g => { g.deleteAttribute('uv'); g.deleteAttribute('normal'); return mergeVertices(g, 1e-3); };
-  const ball = round(new THREE.IcosahedronGeometry(1, 4)), bead = round(new THREE.IcosahedronGeometry(1, 2)), roll = round(new THREE.CapsuleGeometry(1, 2, 6, 14)), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  const ball = round(new THREE.IcosahedronGeometry(1, 3)), bead = round(new THREE.IcosahedronGeometry(1, 1)), roll = round(new THREE.CapsuleGeometry(1, 2, 6, 14)), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
   const bin = {}, solids = Object.fromEntries(Object.keys(ZONES).map(k => [k, []]));
   function lump(where, shape, [x, y, z], [sx, sy, sz], colour, rot = [0, 0, 0], dent = .12) {
     const b = bin[where] ||= { P: [], C: [], I: [] }, a = shape.attributes.position, k = R() * 9, base = b.P.length / 3;
