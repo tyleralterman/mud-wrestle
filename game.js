@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798239481';
-import { Fighter, loadCharacter } from './fighter.js?v=1798239481';
-import { watchGestures } from './gestures.js?v=1798239481';
-import { Roam } from './roam.js?v=1798239481';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239481';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798239874';
+import { Fighter, loadCharacter } from './fighter.js?v=1798239874';
+import { watchGestures } from './gestures.js?v=1798239874';
+import { Roam } from './roam.js?v=1798239874';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798239874';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -381,6 +381,39 @@ async function pump() {
   while (queue.length && phase === 'ready') await playRound(queue.shift(), gen);
   running = false;
 }
+/* ---------- add-ons ----------
+   A file listed in ADDONS exports  create(game)  and returns any of these. All are optional.
+     update(dt, phase)          every frame; dt is already slowed by hit-stop. Phases: home moving roam bump ready fight ko remold result
+     phase(now, before)         when the phase changes
+     message(type, data)        what the other phone sent with game.send(type, data). Saved, so keep these rare
+     restore(type, data, mine)  the same messages again after a page reload
+   and, while walking about:
+     roam(dt, { me, them, vMe, vThem, local })   after both characters have moved
+     stuck(who)                 'me' or 'them' can't walk, hop or bump
+     busy()                     nobody can bump right now
+     wire() / read(data)        small state sent with every position update, about 8 a second, never saved
+     frame(rig)                 after the walking camera has been aimed
+     botGoal()                  [x, z] the practice partner should walk to, or null
+   An add-on that throws is switched off and the game carries on. */
+const ADDONS = [];                         // such as './monsters/monsters.js'
+const mods = [], off = (m, e) => { console.error('add-on', m.id, e); mods.splice(mods.indexOf(m), 1); };
+const each = (fn, ...a) => { const out = []; for (const m of [...mods]) if (m[fn]) try { out.push([m, m[fn](...a)]); } catch (e) { off(m, e); } return out; };
+const hooks = {
+  moved: (dt, s) => each('roam', dt, s), stuck: w => each('stuck', w).some(r => r[1]), busy: () => each('busy').some(r => r[1]), frame: rig => each('frame', rig), goal: () => each('botGoal').find(r => r[1])?.[1],
+  wire: () => { const o = {}; for (const [m, d] of each('wire')) if (d) o[m.id] = d; return Object.keys(o).length ? o : undefined; },
+  read: o => { if (o && typeof o === 'object') for (const m of [...mods]) if (m.read && o[m.id]) try { m.read(o[m.id]); } catch (e) { off(m, e); } },
+};
+const game = {
+  THREE, scene, camera, canvas, clock, rig, sfx, buzz, boom, flash, status, say, wipe: on => wipe(on), hideParts,
+  F, get world() { return world; }, get net() { return net; }, get phase() { return phase; }, get host() { return !net || net.local || net.side === 'host'; }, get solo() { return !!net?.local; },
+  send: (type, data) => net?.send('x-' + type, data), roam: () => toRoam(), match: () => toMatch(),
+  tall,
+};
+async function loadAddons() {
+  for (const path of ADDONS) try { const m = await (await import(path + (BUILD === 'dev' ? '' : '?v=' + BUILD))).create(game); if (m) { m.id = path.split('/').pop().slice(0, -3); mods.push(m); } } catch (e) { console.error('add-on', path, e); }
+}
+let shownPhase = 'home';
+
 let nextGo = null;                         // the winner chose before this phone finished its animation
 function go(to) { if (to === 'again') toMatch(); else toRoam(); }
 const wipe = async on => { $('wipe').classList.toggle('on', on); await clock.wait(on ? .42 : .1); };
@@ -389,7 +422,7 @@ async function toRoam() {
   roam?.end(); beat?.stop?.(); beat = null; $('hud').classList.remove('danger');
   for (const f of [F.me, F.them]) { f.home(); f.setMud(0); f.smooth = true; f.fps = 12; hideParts(f, false); }
   $('bubble').classList.remove('on'); show('none'); $('finder').hidden = false;
-  roam = new Roam({ el: canvas, F, world, rig, sfx, net, host: net.side === 'host', buzz, onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
+  roam = new Roam({ hooks, el: canvas, F, world, rig, sfx, net, host: net.side === 'host', buzz, onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
   phase = 'roam'; await wipe(false); boom('EXPLORE!'); status('Drag to walk');
   await clock.wait(4); if (phase === 'roam' && my === gen) status(`Find ${F.them.cast.name}`);
   await clock.wait(4); if (phase === 'roam' && my === gen) { status(''); say(F.me, 'intro'); }
@@ -419,13 +452,14 @@ function wire(n) {
   n.on('reveal', r => { queue.push(r); pump(); });
   n.on('opponentMove', m => { lastMove = m; roam?.remote(m); });
   n.on('makeover', m => { if (onMakeover) onMakeover(m); else makeover = m; });
-  n.on('message', ({ type, data }) => { if (type === 'bump') return void bumped(); if (type === 'next' && data) { const to = data.to === 'again' ? 'again' : 'roam'; if (phase === 'result' || (phase === 'roam' && to === 'again')) return void go(to); if (phase === 'roam') return; nextGo = to; onOffer?.(null); onMakeover?.(null); return; } if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
+  n.on('message', ({ type, data }) => { if (String(type).startsWith('x-')) return void each('message', type.slice(2), data); if (type === 'bump') return void bumped(); if (type === 'next' && data) { const to = data.to === 'again' ? 'again' : 'roam'; if (phase === 'result' || (phase === 'roam' && to === 'again')) return void go(to); if (phase === 'roam') return; nextGo = to; onOffer?.(null); onMakeover?.(null); return; } if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
   n.on('status', s => { $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
 }
 // After a page reload: run the old rounds through the rules without showing them.
 function restore(history) {
   let last = null, fighting = false;
   for (const { event, data } of history) {
+    if ((event === 'message' || event === 'sent') && String(data?.type).startsWith('x-')) { each('restore', data.type.slice(2), data.data, event === 'sent'); continue; }
     if (event === 'reveal') { last = resolve(score, data.me, data.them); score = last.score; if (last.ko) { fighting = false; last.open = true; } }
     else if ((event === 'message' || event === 'sent') && (data?.type === 'bump' || data?.type === 'next')) { fighting = data.type === 'bump' || data.data?.to === 'again'; last = null; score = newMatch(); }
     else if (event === 'makeover') for (const [to, id] of [['self', data.self], ['other', data.other]]) {
@@ -486,7 +520,8 @@ function frame(now) {
   if (!window.__manual) requestAnimationFrame(frame);
 }
 function tick(real) {
-  const dt = clock.step(real); F.me?.update(dt); model?.update(dt); F.them?.update(dt); world.update(dt); if (roam && phase === 'roam') roam.update(dt, camera); rig.step(real); drawLens(real);
+  const dt = clock.step(real); F.me?.update(dt); model?.update(dt); F.them?.update(dt); world.update(dt); if (shownPhase !== phase) { const was = shownPhase; shownPhase = phase; each('phase', phase, was); }
+  each('update', dt, phase); if (roam && phase === 'roam') roam.update(dt, camera); rig.step(real); drawLens(real);
   if (tight !== null && F.me) frameBoth();
   if (phase === 'home') { const a = Math.sin(clock.t * .3) * .35; rig.to([Math.sin(a) * 3.6, 1, Math.cos(a) * 3.6], [0, tall() ? .02 : .3, 0], 48, 3); }
   if (phase === 'ready' && !picked && clock.t > nudge) { nudge = clock.t + 16; say(F.me, 'wait'); }
@@ -506,8 +541,9 @@ async function poser() {
 }
 async function boot() {
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798239481')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239481')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798239874')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798239874')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
+  await loadAddons();
   world.on('squish', () => { molding?.squash(-9); sfx.play('remold_squish', { power: 1 }); rig.shake(.4); rig.punch(.8); buzz(25); });
   requestAnimationFrame(t => { last = t; frame(t); });
   if (window.MUD_SOLO) $('play').hidden = true;

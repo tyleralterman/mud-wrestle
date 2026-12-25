@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const SPEED = 1.55, BUMP = 1.05, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Roam {
-  constructor({ el, F, world, rig, sfx, net, host, onBump, buzz }) {
-    Object.assign(this, { el, F, world, rig, sfx, net, host, onBump, buzz });
+  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz }) {
+    Object.assign(this, { hooks, el, F, world, rig, sfx, net, host, onBump, buzz });
     this.stick = null; this.v = { me: 0, them: 0 }; this.hops = 0; this.sent = 0; this.t = 0; this.stepAt = { me: 0, them: 0 }; this.air = { me: 0, them: 0 }; this.gait = {};
     this.far = null; this.off = [];
     const on = (n, f) => { el.addEventListener(n, f); this.off.push(() => el.removeEventListener(n, f)); };
@@ -23,11 +23,11 @@ export class Roam {
   }
   pad(e) { const s = this.stick, p = document.getElementById('stick'); p.hidden = false; p.style.left = s.x0 + 'px'; p.style.top = s.y0 + 'px'; p.firstElementChild.style.transform = `translate(${s.x * 44}px, ${s.y * 44}px)`; }
   hop(w) {
-    if (this.air[w] > 0) return;
+    if (this.air[w] > 0 || this.hooks.stuck(w)) return;
     if (w === 'me') { this.hops++; this.buzz(12, true); }
     this.air[w] = .46; this.F[w].squash(8); this.sfx.play('dodge', { power: w === 'me' ? .5 : .25 });
   }
-  remote(s) { if (s && [s.x, s.z, s.yaw, s.v].every(Number.isFinite)) { if (this.far && s.h > this.far.h) this.hop('them'); this.far = s; } }
+  remote(s) { if (s && [s.x, s.z, s.yaw, s.v].every(Number.isFinite)) { if (this.far && s.h > this.far.h) this.hop('them'); this.far = s; this.hooks.read(s.m); } }
   walk(w, yaw, amount, dt) {
     const f = this.F[w]; this.v[w] += (amount - this.v[w]) * (1 - Math.exp(-9 * dt)); const v = this.v[w];
     if (amount > .05) f.yaw += wrap(yaw - f.yaw) * (1 - Math.exp(-9 * dt));
@@ -53,7 +53,7 @@ export class Roam {
     const { me, them } = this.F, k = this.keys, s = this.stick;
     let x = s?.x || 0, y = s?.y || 0;
     if (k.size) { x = (k.has('ArrowRight') || k.has('d') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') ? 1 : 0); y = (k.has('ArrowDown') || k.has('s') ? 1 : 0) - (k.has('ArrowUp') || k.has('w') ? 1 : 0); }
-    const amount = Math.min(1, Math.hypot(x, y)), turn = Math.atan2(-x, -y);
+    const amount = this.hooks.stuck('me') ? 0 : Math.min(1, Math.hypot(x, y)), turn = Math.atan2(-x, -y);
     this.walk('me', this.camYaw + turn, amount < .15 ? 0 : amount, dt);
     // The camera swings round behind you, but not when you walk straight at it.
     if (amount > .15) this.camYaw += wrap(turn) * Math.max(0, Math.cos(turn / 2)) * amount * 1.5 * dt;
@@ -63,16 +63,18 @@ export class Roam {
       const ax = p.x + Math.sin(p.yaw) * p.v * SPEED * .12, az = p.z + Math.cos(p.yaw) * p.v * SPEED * .12;
       them.pos.x += (ax - them.pos.x) * q; them.pos.z += (az - them.pos.z) * q; them.yaw += wrap(p.yaw - them.yaw) * q; this.pose('them', dt);
     }
-    if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ x: +me.pos.x.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +wrap(me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops }); }
-    this.world.follow?.(me.pos); this.camera();
+    if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ x: +me.pos.x.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +wrap(me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops, m: this.hooks.wire() }); }
+    this.hooks.moved(dt, { me, them, vMe: this.v.me, vThem: this.v.them, local: !!this.net.local });
+    this.world.follow?.(me.pos); this.camera(); this.hooks.frame(this.rig);
     const gap = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
-    this.gap = gap; if (gap < BUMP && this.t > 1 && (this.host || this.net.local)) this.onBump();
+    this.gap = gap; if (gap < BUMP && this.t > 1 && (this.host || this.net.local) && !this.hooks.busy() && !this.hooks.stuck('me') && !this.hooks.stuck('them')) this.onBump();
     this.arrow(camera, gap);
   }
   wander(dt) {                               // the computer strolls, then comes looking for you
     const b = this.brain, { me, them } = this.F; b.t -= dt;
     if (b.t <= 0) { b.t = 1 + Math.random() * 1.8; const to = Math.atan2(me.pos.x - them.pos.x, me.pos.z - them.pos.z); b.go = Math.random() < .8 ? .55 + Math.random() * .35 : 0; b.yaw = to + (Math.random() - .5) * (this.t < 6 ? 2.6 : 1.1); if (Math.random() < .25) this.hop('them'); }
-    this.walk('them', b.yaw, b.go || 0, dt);
+    const goal = this.hooks.goal(); if (goal) { const dx = goal[0] - them.pos.x, dz = goal[1] - them.pos.z; b.yaw = Math.atan2(dx, dz); b.go = Math.hypot(dx, dz) > .3 ? .95 : 0; b.t = .3; }
+    this.walk('them', b.yaw, this.hooks.stuck('them') ? 0 : b.go || 0, dt);
   }
   arrow(camera, gap) {                       // a clay arrow that points to the other player
     const el = document.getElementById('finder'), p = this.p ||= new THREE.Vector3(); p.copy(this.F.them.pos); p.y += 1.25; const q = p.clone().applyMatrix4(camera.matrixWorldInverse), behind = q.z > 0; p.project(camera);
