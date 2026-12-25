@@ -393,7 +393,7 @@ async function pump() {
      enter(zone) / leave()      landed in a place { id, name, centre, radius, spawns, kinds, kind }; about to wrestle, choose or fly
      botGoal()                  [x, z] the practice partner should walk to, or null
    An add-on that throws is switched off and the game carries on. */
-const ADDONS = [];                         // such as './monsters/monsters.js'
+const ADDONS = ['./monsters/monsters.js'];                         // such as './monsters/monsters.js'
 const mods = [], off = (m, e) => { console.error('add-on', m.id, e); mods.splice(mods.indexOf(m), 1); };
 const each = (fn, ...a) => { const out = []; for (const m of [...mods]) if (m[fn]) try { out.push([m, m[fn](...a)]); } catch (e) { off(m, e); } return out; };
 const hooks = {
