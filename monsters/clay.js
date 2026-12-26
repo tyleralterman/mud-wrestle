@@ -27,11 +27,11 @@ function prints() {
   return tile;
 }
 
-export function giantClay({ tint = '#ffffff', wet = .25 } = {}) {
+export function giantClay({ tint = '#ffffff', wet = .25, lift = 0 } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 - wet * .3, color: tint });
   m.customProgramCacheKey = () => 'giant-clay';
   m.onBeforeCompile = s => {
-    s.uniforms.prints = { value: prints() }; s.uniforms.boil = m.userData.boil ||= { value: 0 }; 
+    s.uniforms.prints = { value: prints() }; s.uniforms.boil = m.userData.boil ||= { value: 0 }; s.uniforms.lift = { value: lift };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vRestN; varying mat3 vTurn; uniform float boil;')
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vRest = position; vRestN = normal; vTurn = normalMatrix;
@@ -44,7 +44,7 @@ export function giantClay({ tint = '#ffffff', wet = .25 } = {}) {
       // the animator's hands touched it again between photos
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * .075 * sin( dot( position, vec3( 1.1, .8, 1.3 ) ) + boil * 2.4 ) * sin( dot( position, vec3( -.7, 1.5, .6 ) ) + boil * 1.7 );');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vRest, vRestN; varying mat3 vTurn; uniform sampler2D prints; uniform float boil; float glow = 0.;
+        varying vec3 vRest, vRestN; varying mat3 vTurn; uniform sampler2D prints; uniform float boil, lift; float glow = 0.;
         vec4 press( vec3 p, vec3 w ) {
           vec3 a = texture2D( prints, p.zy ).xyz, b = texture2D( prints, p.xz + .37 ).xyz, c = texture2D( prints, p.xy + .71 ).xyz;
           vec3 g = vec3( 0., a.y - .502, a.x - .502 ) * w.x + vec3( b.x - .502, 0., b.y - .502 ) * w.y + vec3( c.x - .502, c.y - .502, 0. ) * w.z;
@@ -60,6 +60,8 @@ export function giantClay({ tint = '#ffffff', wet = .25 } = {}) {
         #endif
         diffuseColor.a = 1.; diffuseColor.rgb *= paint * mix( .55, 1.12, clamp( pit * pit, 0., 1.15 ) ) * mix( 1., clamp( fine.w / .74, .55, 1.15 ), close * .6 );`)
       .replace('#include <normal_fragment_maps>', 'vec3 dent = big.xyz * 1.25 + mid.xyz * 1.15 + fine.xyz * 1.1 * close; normal = normalize( vTurn * ( rn - ( dent - rn * dot( dent, rn ) ) ) );')
+      // a little blue night light in the shadows, so faces stay readable on a dim phone
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3( .62, .74, 1. ) * lift;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * mix( .72, 1.12, clamp( pit * .8, 0., 1. ) );')
       .replace('#include <fog_fragment>', `float haze = 0.;
         #ifdef USE_FOG

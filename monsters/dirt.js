@@ -7,7 +7,7 @@ const paint = geo => { const n = geo.attributes.position.count; geo.setAttribute
 const RINGS = 9, SEG = 40, PEB = 34, CLODS = 70, PRINTS = 10;
 
 export class Dirt {
-  constructor(scene, ground, kind, color = kind === 'worm' ? '#c98d42' : '#9c4229') {
+  constructor(scene, ground, kind, color = kind === 'worm' ? '#8f8a88' : '#85747f') {
     this.scene = scene; this.ground = ground; this.kind = kind; this.g = new THREE.Group(); scene.add(this.g); this.t = 0;
     this.clay = giantClay({ tint: color, wet: .2 });
     // shadow: a disc laid over the bumps of the ground
@@ -20,7 +20,7 @@ export class Dirt {
     const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     this.lumps = inst(lumpy(new THREE.SphereGeometry(1, 11, 8), .2, 2.4), PEB + CLODS);
     this.P = Array.from({ length: PEB }, (_, i) => ({ a: i / PEB * 6.283 + Math.random() * .15, s: .07 + Math.random() * .1, h: 0, v: 0, r: .95 + Math.random() * .2 })); this.C = Array.from({ length: CLODS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0, r: 0 })); this.ci = 0;
-    this.prints = inst(lumpy(new THREE.TorusGeometry(1, .3, 7, 22).rotateX(-Math.PI / 2), .16, 3.1), PRINTS); this.R = Array.from({ length: PRINTS }, () => ({ life: 0 })); this.ri = 0;
+    this.prints = inst(lumpy(new THREE.TorusGeometry(1, .3, 9, 48).rotateX(-Math.PI / 2), .16, 3.1), PRINTS); this.R = Array.from({ length: PRINTS }, () => ({ life: 0 })); this.ri = 0;
     if (kind === 'worm') { this.mound = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 26, 14), .13, 3.4), this.clay); this.g.add(this.mound); }
     this.M = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.s = new THREE.Vector3(); this.v = new THREE.Vector3();
   }
