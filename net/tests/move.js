@@ -8,7 +8,7 @@ const A=await ph(),B=await ph();const url=await go(A,'http://localhost:9300/');
 await A.evaluate(()=>net.move({x:-1}));await go(B,url,false);await B.waitForFunction(()=>net.status=='connected');
 await A.evaluate(()=>net.move({x:-2}));await B.waitForTimeout(300);await B.evaluate(()=>listen());await B.waitForFunction(()=>mv.length);
 assert.deepEqual(await B.evaluate(()=>mv.map(m=>m[1])),[{x:-2}]);console.log('ok joiner gets only latest');
-const n=await A.evaluate(async()=>{let c=0;const orig=net.relays[0].publish.bind(net.relays[0]);net.relays[0].publish=d=>{c++;orig(d)};const t=performance.now();let i=0;while(performance.now()-t<3000){net.move({x:i++});await new Promise(r=>setTimeout(r,16))}net.move({x:'end'});await new Promise(r=>setTimeout(r,400));const busy=c;c=0;for(let k=0;k<100;k++){net.move({x:'end'});await new Promise(r=>setTimeout(r,20))}return[busy,c]});
+const n=await A.evaluate(async()=>{let c=0;const orig=net.relays[0].publish.bind(net.relays[0]);net.relays[0].publish=(t,d)=>{c++;orig(t,d)};const t=performance.now();let i=0;while(performance.now()-t<3000){net.move({x:i++});await new Promise(r=>setTimeout(r,16))}net.move({x:'end'});await new Promise(r=>setTimeout(r,400));const busy=c;c=0;for(let k=0;k<100;k++){net.move({x:'end'});await new Promise(r=>setTimeout(r,20))}return[busy,c]});
 await B.waitForFunction(()=>mv.at(-1)[1].x=='end');const xs=await B.evaluate(()=>mv.slice(1,-1).map(m=>m[1].x));
 assert(xs.every((x,i)=>!i||x>xs[i-1]));assert(xs.length>=20&&xs.length<=28,xs.length);assert(n[1]<=2);console.log('ok ordered, no dupes:',xs.length,'in 3 s; sends busy/idle',n);
 assert(!(await B.evaluate(()=>JSON.stringify([net.s,localStorage]))).includes('"x"'));console.log('ok nothing stored');
