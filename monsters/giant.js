@@ -2,7 +2,7 @@
 // Bones rest unrotated, so a bone's own axes match the giant's. +Y up, faces +Z.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { giantClay } from './clay.js?v=1798243174';
+import { giantClay } from './clay.js?v=1798243409';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));

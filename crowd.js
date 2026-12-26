@@ -1,7 +1,7 @@
 // Other people out in the world: draws whoever is nearby, floats their clay name over them, and notices when you bump into one.
 // Positions come from MudNet.world and are only ever numbers; names and parts are ones the game itself deals out.
 import * as THREE from 'three';
-import { Fighter, loadCharacter } from './fighter.js?v=1798243174';
+import { Fighter, loadCharacter } from './fighter.js?v=1798243409';
 
 const MOST = 4, NEAR = 45, BUMP = 1.1, APART = 2.6, SPEED = 1.55;     // how many are drawn, from how far, when they touch, how far before they can touch again
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = v => Number.isFinite(v);
@@ -13,8 +13,8 @@ export const NAMES = FIRST.length * LAST.length;
 /** The silly name for a player. Only ever words from the lists above, whatever the other phone sends. */
 export function clayName(profile) { const n = profile && Number.isSafeInteger(profile.name) ? Math.abs(profile.name) % NAMES : 0; return FIRST[n % FIRST.length] + ' ' + LAST[Math.floor(n / FIRST.length)]; }
 
-/** Feed it with set(players) from the world's 'players' event: a list or Map of { id, profile: { name, character, parts }, state, busy }. F and CAST are the game's own. canBump(): false while you can't wrestle. onBump(player): once per meeting. */
-export function createCrowd({ scene, camera, explore, F, CAST, parts, canBump = () => true, onBump }) {
+/** world: MudNet.world, whose 'players' event keeps this up to date; or leave it out and call set(players) with a list or Map of { id, profile: { name, character, parts }, state, busy }. F and CAST are the game's own. canBump(): false while you can't wrestle. onBump(player): once per meeting. */
+export function createCrowd({ scene, camera, explore, world, F, CAST, parts, canBump = () => true, onBump }) {
   const here = new Map(), out = new Map(), v = new THREE.Vector3(), signs = document.createElement('div'); signs.id = 'tags'; document.body.append(signs);
   let shown = true, closed = false, pickAt = 0;
 
@@ -69,8 +69,10 @@ export function createCrowd({ scene, camera, explore, F, CAST, parts, canBump = 
     }
   }
   const away = () => { for (const o of here.values()) { if (o.f) o.f.root.visible = false; if (o.tag) o.tag.hidden = true; } };
+  const set = players => { out.clear(); for (const p of players?.values?.() || []) if (p?.id) out.set(p.id, p); };
+  if (world) { set(world.players); world.on('players', set); }
   return {
-    set(players) { out.clear(); for (const p of players?.values?.() || []) if (p?.id) out.set(p.id, p); }, update, hide() { shown = false; away(); }, show() { shown = true; pickAt = 0; for (const o of here.values()) o.near = true; },   // after a wrestle, step apart before the next bump
+    set, update, hide() { shown = false; away(); }, show() { shown = true; pickAt = 0; for (const o of here.values()) o.near = true; },   // after a wrestle, step apart before the next bump
     /** The closest player being drawn, for the arrow: { x, z, away } or null. */
     nearest() { let best = null; for (const o of here.values()) if (o.f?.root.visible) { const { x, z } = o.f.pos, a = Math.hypot(x - F.me.pos.x, z - F.me.pos.z); if (!best || a < best.away) best = { x, z, away: a, id: o.id }; } return best; },
     get size() { return here.size; }, close() { closed = true; for (const id of [...here.keys()]) drop(id); signs.remove(); },

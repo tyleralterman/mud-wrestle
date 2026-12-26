@@ -1,9 +1,9 @@
 // Clay makeover parts. `list` is what the game offers; attach() hangs one on a character's sockets.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clayMaterial } from './clay.js?v=1798243174';
+import { clayMaterial } from './clay.js?v=1798243409';
 
-const file = await new GLTFLoader().loadAsync(new URL('./parts.glb?v=1798243174', import.meta.url).href);
+const file = await new GLTFLoader().loadAsync(new URL('./parts.glb?v=1798243409', import.meta.url).href);
 const shapes = {}; file.scene.traverse(o => { if (o.isMesh) shapes[o.name] = o.geometry; });
 
 const SIDES = ['socket_side_R', 'socket_side_L'], HANDS = ['socket_hand_R', 'socket_hand_L'];

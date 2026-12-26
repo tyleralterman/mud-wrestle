@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798243174';
-import { Fighter, loadCharacter } from './fighter.js?v=1798243174';
-import { watchGestures } from './gestures.js?v=1798243174';
-import { Roam } from './roam.js?v=1798243174';
-import { Explore } from './explore.js?v=1798243174';
-import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798243174';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798243174';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798243409';
+import { Fighter, loadCharacter } from './fighter.js?v=1798243409';
+import { watchGestures } from './gestures.js?v=1798243409';
+import { Roam } from './roam.js?v=1798243409';
+import { Explore } from './explore.js?v=1798243409';
+import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798243409';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798243409';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -345,7 +345,7 @@ async function remold(A, B, my) {
   if (my === gen) await afterRemold(A, mine);
 }
 async function afterRemold(A, mine) {
-  status(''); await clock.wait(1.1); if (net.stranger) return void goAlone(net.stranger.zone);
+  status(''); await clock.wait(1.1); if (net.stranger) return void backAlone(net.stranger.zone);
   $('resultTitle').textContent = mine ? 'You won!' : `${A.cast.name} won!`;
   if (!mine) say(F.me, 'lose'); view('ready'); F.me.play('Ready', { loop: true }); F.them.play('Ready', { loop: true });
   for (const f of [F.me, F.them]) turn(f, { yaw: f.homeYaw, pitch: 0, roll: 0 }, .3);
@@ -447,7 +447,7 @@ async function toRoam({ zone = 'pit', kind = null, fly = true } = {}) {
     $('finder').hidden = true; const trip = explore.travel(zone, net.side === 'host', () => my === gen); await wipe(false); await trip; if (my !== gen) return;
   } else explore.set(zone);
   $('finder').hidden = alone; const place = explore.zone; each('enter', { ...place, kind: place.kinds.includes(kind) ? kind : place.kinds[0] || null });
-  roam = new Roam({ hooks, el: canvas, F, world: explore.place, rig, sfx, net, host: net.side === 'host', buzz, zone, onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
+  roam = new Roam({ hooks, el: canvas, F, world: explore.place, rig, sfx, net, host: net.side === 'host', buzz, zone, closest: () => crowd?.nearest?.(), onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
   phase = 'roam'; await wipe(false); boom(fly || alone && place.id !== 'pit' ? place.name.toUpperCase() : 'EXPLORE!'); $('alone').hidden = !alone;
   if (nextGo) { const p = nextGo; nextGo = null; return go(p); }          // they bumped or moved on while this phone was still flying
   if (fly) return; status('Drag to walk');
@@ -477,11 +477,11 @@ async function toMatch() {
 function wire(n) {
   n.on('opponent', o => { if (Number(o.build) > Number(window.BUILD) && goToBuild(String(o.build))) return; if (!n.stranger && (o.isNew || !F.them)) begin(CAST[o.character] ? o.character : other(), n); });
   n.on('theyPicked', () => { theyPicked = true; if (phase === 'ready') { F.them?.squash(6); step(F.them, .3); sfx.play('lock_in', { power: .4, pan: .5 }); if (!picked) status("They're ready!"); } });
-  n.on('reveal', r => { queue.push(r); pump(); });
+  n.on('reveal', r => { queue.push({ ...r, me: LABEL[r.me] ? r.me : 'dodge', them: LABEL[r.them] ? r.them : 'dodge' }); pump(); });
   n.on('opponentMove', m => { lastMove = m; roam?.remote(m); });
   n.on('makeover', m => { if (onMakeover) onMakeover(m); else makeover = m; });
   n.on('message', ({ type, data }) => { if (String(type).startsWith('x-')) return void each('message', type.slice(2), data); if (type === 'bump') return void bumped(); if (type === 'next' && data) { const p = plan(data); if (phase === 'result' || phase === 'look' || (phase === 'roam' && (p.to === 'again' || data.home))) return void go(p); if (phase === 'roam') return; nextGo = p; onOffer?.(null); onMakeover?.(null); return; } if (type === 'offer' && data && Array.isArray(data.ids)) { const o = { who: data.who === 'self' ? 'self' : 'other', ids: data.ids.filter(id => world.parts.list.some(p => p.id === id)).slice(0, 3) }; if (onOffer) onOffer(o); else offered = o; } });
-  n.on('status', s => { if (n !== net) return; if (n.stranger && ['lost', 'full', 'replaced'].includes(s)) return void goAlone(n.stranger.zone); $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
+  n.on('status', s => { if (n !== net) return; if (n.stranger && ['left', 'lost', 'full', 'replaced'].includes(s)) return void backAlone(n.stranger.zone, true); $('lost').hidden = !['reconnecting', 'lost', 'full', 'replaced'].includes(s); $('lost').textContent = s === 'full' ? 'This match is full' : s === 'replaced' ? 'Open in another tab' : s === 'lost' ? 'They left. Waiting…' : 'Reconnecting…'; });
 }
 let where = { to: 'roam', zone: 'pit' };   // where a reloaded phone should carry on
 // After a page reload: run the old rounds through the rules without showing them.
@@ -505,14 +505,39 @@ function restore(history) {
 let looks = []; try { looks = JSON.parse(localStorage.getItem('mud-looks') || '[]').filter(x => typeof x === 'string').slice(-6); } catch {}
 const wear = (f, id) => { if (world.parts.list.some(p => p.id === id) && !f.parts.includes(id)) { world.parts.attach(f.model, id); f.parts.push(id); } };
 const keepLook = id => { looks = [...looks.filter(x => x !== id), id].slice(-6); try { localStorage.setItem('mud-looks', JSON.stringify(looks)); } catch {} };
+async function backAlone(zone, left) {        // after wrestling somebody met in the world
+  const my = ++gen; world.hands.dismiss(); $('labels').hidden = true; show('none'); if (left) { status('They left'); await clock.wait(1.6); if (my !== gen) return; } status(''); goAlone(zone);
+}
 function goAlone(zone = 'pit') {
   net?.close?.(); $('lost').hidden = true; explore.set(zone);
   net = { alone: true, local: true, side: 'host', zone, seed: Math.floor(Math.random() * 1e6), round: 0, send() {}, move() {}, pick() {}, on() {}, close() {} };
-  return begin(other(), net);
+  if (online && online.as !== myCast + looks.join()) goOffline();                          // you look different now
+  goOnline(); return begin(other(), net);
 }
+/* ---------- other people who are exploring right now ----------
+   net/mudnet.js says who is around and pairs you up; crowd.js draws them. Without either, or offline, you simply explore alone. */
+let online = null, crowd = null, asking = 0;
+async function goOnline() {
+  if (online || !window.MudNet?.world) return;
+  try {
+    const { createCrowd, clayName } = await import('./crowd.js'); if (online) return;
+    const name = Math.floor(Math.random() * 1e6), known = { character: Object.keys(CAST), parts: world.parts.list.map(p => p.id), move: Object.keys(LABEL) };
+    online = MudNet.world({ character: myCast, parts: looks, name }, { known }); online.as = myCast + looks.join();
+    crowd = createCrowd({ scene, camera, explore, world: online, F, CAST, parts: world.parts, canBump: () => met() && !asking, onBump: p => { asking = clock.t + 3; F.me.squash(-6); sfx.play('hit_light', { power: .6 }); online.bump(p.id); } });
+    online.on('nomatch', () => { asking = 0; });
+    online.on('match', ({ net: n, player }) => {
+      asking = 0; if (!met()) return void n.close();
+      const who = CAST[player.profile.character] ? player.profile.character : other(); F.them.pos.copy(F.me.pos);
+      phase = 'bump'; roam.over = true; crowd.hide(); each('leave'); $('alone').hidden = true; F.me.play('Hit'); F.me.squash(-12); clock.freeze(.16); rig.shake(.8); rig.punch(3); flash(.7); world.splat.hit(at(F.me, .5), vec(0, 1), .9); world.splat.lens(.8); sfx.play('clash', { power: 1 }); buzz([40, 20, 60]); boom('BUMP!');
+      challenge(n, { character: who, name: clayName(player.profile), parts: (player.profile.parts || []).slice(-6) });
+    });
+  } catch (e) { console.warn('exploring alone', e); goOffline(); }
+}
+function goOffline() { try { crowd?.close(); online?.leave(); } catch {} online = crowd = null; asking = 0; }
+const met = () => phase === 'roam' && !!net?.alone && !(mods.some(m => { try { return m.stuck?.('me'); } catch { return false; } }));     // free to meet somebody
 /* Wrestle somebody met in the world. n is a net object as host() or join() give; who is { character, name, parts }. Both walk on alone afterwards. */
 async function challenge(n, who) {
-  const zone = explore.zone.id; net?.close?.(); net = n; n.stranger = { ...who, zone }; wire(n);
+  const zone = explore.zone.id; net = n; n.stranger = { ...who, zone }; wire(n);
   const id = CAST[who.character] ? who.character : other(); if (net === n) begin(id, n);
 }
 async function begin(themId, n) {
@@ -545,13 +570,14 @@ $('solo').onclick = () => { wake(); goAlone(); };
 $('map').onclick = () => { if (phase !== 'roam') return; sfx.play('ui_tap', { power: .7 }); toLook(true); };
 $('menu').onclick = () => { sfx.play('ui_tap', { power: .7 }); home(); };
 function home() {                           // leave whatever is going on and show the menu
+  goOffline();
   gen++; net?.close?.(); net = null; each('leave'); roam?.end(); roam = null; explore.close(); explore.shut(); explore.set('pit'); world.setMode?.('fight'); status(''); $('bubble').classList.remove('on'); talk = null; tight = null; $('alone').hidden = $('finder').hidden = true;
   for (const w of ['me', 'them']) { if (F[w]) scene.remove(F[w].root); delete F[w]; } phase = 'home'; model = null; $('boom').classList.remove('go'); show('home'); rig.to([0, 1, 3.6], [0, tall() ? .02 : .3, 0], 48, 3); rig.cut(); poser();
 }
-$('practice').onclick = () => { wake(); mode = 'bot'; net?.close?.(); start(MudNet.local({ name: 'You', character: myCast }, { opponent: { name: CAST[other()].name, character: other() } })); };
+$('practice').onclick = () => { wake(); goOffline(); mode = 'bot'; net?.close?.(); start(MudNet.local({ name: 'You', character: myCast }, { opponent: { name: CAST[other()].name, character: other() } })); };
 const other = () => myCast === 'clive' ? 'thinker' : 'clive';
 $('play').onclick = async () => {
-  wake(); const code = MudNet.codeFromUrl?.(); show('invite'); if (await checkBuild()) return; $('inviteText').textContent = 'Connecting…'; $('copy').hidden = true;
+  wake(); goOffline(); const code = MudNet.codeFromUrl?.(); show('invite'); if (await checkBuild()) return; $('inviteText').textContent = 'Connecting…'; $('copy').hidden = true;
   try {
     net?.close?.(); const me = { name: CAST[myCast].name, character: myCast, build: window.BUILD };
     await start(code ? MudNet.join(code, me) : MudNet.host(me));
@@ -578,6 +604,7 @@ function frame(now) {
 }
 function tick(real) {
   const dt = clock.step(real); F.me?.update(dt); model?.update(dt); F.them?.update(dt); world.update(dt); if (shownPhase !== phase) { const was = shownPhase; shownPhase = phase; each('phase', phase, was); }
+  if (crowd) { const on = phase === 'roam' && !!net?.alone; if (on !== crowd.on) { crowd.on = on; on ? crowd.show() : crowd.hide(); } if (on) { crowd.update(dt); if (roam) online.move(roam.state()); if (asking && clock.t > asking) asking = 0; } }
   each('update', dt, phase); if (roam && phase === 'roam') roam.update(dt, camera); rig.step(real); explore?.update(); drawLens(real);
   if (tight !== null && F.me) frameBoth();
   if (phase === 'home') { const a = Math.sin(clock.t * .3) * .35; rig.to([Math.sin(a) * 3.6, 1, Math.cos(a) * 3.6], [0, tall() ? .02 : .3, 0], 48, 3); }
@@ -599,7 +626,7 @@ async function poser() {
 async function boot() {
   startClay();
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798243174')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798243174')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798243409')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798243409')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   explore = new Explore({ scene, camera, world, rig, clock, sfx, F, buzz, flash });
   await loadAddons();

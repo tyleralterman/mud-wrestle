@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const SPEED = 1.55, BUMP = 1.05, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Roam {
-  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz, zone = 'pit' }) {
-    Object.assign(this, { hooks, el, F, world, rig, sfx, net, host, onBump, buzz, zone });
+  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz, closest, zone = 'pit' }) {
+    Object.assign(this, { hooks, el, F, world, rig, sfx, net, host, onBump, buzz, closest, zone });
     this.stick = null; this.v = { me: 0, them: 0 }; this.hops = 0; this.sent = 0; this.t = 0; this.stepAt = { me: 0, them: 0 }; this.air = { me: 0, them: 0 }; this.gait = {};
     this.far = null; this.off = [];
     const on = (n, f) => { el.addEventListener(n, f); this.off.push(() => el.removeEventListener(n, f)); };
@@ -28,6 +28,7 @@ export class Roam {
     this.air[w] = .46; this.F[w].squash(8); this.sfx.play('dodge', { power: w === 'me' ? .5 : .25 });
   }
   remote(s) { if ((s?.q || 'pit') !== this.zone) return; if (s && [s.x, s.z, s.yaw, s.v].every(Number.isFinite)) { if (this.far && s.h > this.far.h) this.hop('them'); this.far = s; this.hooks.read(s.m); } }
+  state() { const p = this.F.me.pos; return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +wrap(this.F.me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops, q: this.zone }; }
   walk(w, yaw, amount, dt) {
     const f = this.F[w]; this.v[w] += (amount - this.v[w]) * (1 - Math.exp(-9 * dt)); const v = this.v[w];
     if (amount > .05) f.yaw += wrap(yaw - f.yaw) * (1 - Math.exp(-9 * dt));
@@ -64,10 +65,10 @@ export class Roam {
       const ax = p.x + Math.sin(p.yaw) * p.v * SPEED * .12, az = p.z + Math.cos(p.yaw) * p.v * SPEED * .12;
       them.pos.x += (ax - them.pos.x) * q; them.pos.z += (az - them.pos.z) * q; them.yaw += wrap(p.yaw - them.yaw) * q; this.pose('them', dt);
     }
-    if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ x: +me.pos.x.toFixed(2), z: +me.pos.z.toFixed(2), yaw: +wrap(me.yaw).toFixed(2), v: +this.v.me.toFixed(2), h: this.hops, q: this.zone, m: this.hooks.wire() }); }
+    if (!this.net.local && this.t - this.sent > .12) { this.sent = this.t; this.net.move?.({ ...this.state(), m: this.hooks.wire() }); }
     this.hooks.moved(dt, { me, them, vMe: this.v.me, vThem: this.v.them, local: !!this.net.local, alone: this.alone });
     this.world.follow?.(me.pos); this.camera(); this.hooks.frame(this.rig);
-    if (this.alone) return;
+    if (this.alone) { const n = this.closest?.(), el = document.getElementById('finder'); el.hidden = !n; if (n) this.arrow(camera, Math.hypot(n.x - me.pos.x, n.z - me.pos.z), n); return; }
     const gap = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
     this.gap = gap; if (gap < BUMP && this.t > 1 && (this.host || this.net.local) && !this.hooks.busy() && !this.hooks.stuck('me') && !this.hooks.stuck('them')) this.onBump();
     this.arrow(camera, gap);
@@ -78,8 +79,8 @@ export class Roam {
     const goal = this.hooks.goal(); if (goal) { const dx = goal[0] - them.pos.x, dz = goal[1] - them.pos.z; b.yaw = Math.atan2(dx, dz); b.go = Math.hypot(dx, dz) > .3 ? .95 : 0; b.t = .3; }
     this.walk('them', b.yaw, this.hooks.stuck('them') ? 0 : b.go || 0, dt);
   }
-  arrow(camera, gap) {                       // a clay arrow that points to the other player
-    const el = document.getElementById('finder'), p = this.p ||= new THREE.Vector3(); p.copy(this.F.them.pos); p.y += 1.25; const q = p.clone().applyMatrix4(camera.matrixWorldInverse), behind = q.z > 0; p.project(camera);
+  arrow(camera, gap, at = this.F.them.pos) {                       // a clay arrow that points to the other player
+    const el = document.getElementById('finder'), p = this.p ||= new THREE.Vector3(); p.set(at.x, at.y ?? this.F.me.pos.y, at.z); p.y += 1.25; const q = p.clone().applyMatrix4(camera.matrixWorldInverse), behind = q.z > 0; p.project(camera);
     let x = p.x, y = p.y; if (behind) { x = -x * 9; y = -Math.abs(y) * 9 - 1; }
     const inside = !behind && Math.abs(x) < .86 && Math.abs(y) < .7, m = inside ? 1 : Math.max(Math.abs(x) / .84, Math.abs(y) / .66);
     const sx = x / m, sy = y / m; el.style.left = (sx + 1) / 2 * innerWidth + 'px'; el.style.top = (1 - sy) / 2 * innerHeight + 'px';

@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { clayMaterial, boilClay } from './clay.js?v=1798243174';
+import { clayMaterial, boilClay } from './clay.js?v=1798243409';
 
-const file = await new GLTFLoader().loadAsync(new URL('./hand.glb?v=1798243174', import.meta.url).href);
+const file = await new GLTFLoader().loadAsync(new URL('./hand.glb?v=1798243409', import.meta.url).href);
 const FPS = 12, CM = 1 / 7.6;                       // the hand is modelled in centimetres, 7.6 to a unit
 const info = (() => { let u; file.scene.traverse(o => { if (o.userData.poses) u = o.userData; }); return u; })();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

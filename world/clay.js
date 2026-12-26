@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const shared = { uClay: { value: null }, uBoil: { value: 0 } };
-shared.uClay.value = new THREE.TextureLoader().load(new URL('./clay.jpg?v=1798243174', import.meta.url).href);
+shared.uClay.value = new THREE.TextureLoader().load(new URL('./clay.jpg?v=1798243409', import.meta.url).href);
 Object.assign(shared.uClay.value, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
 
 /**
