@@ -11,7 +11,7 @@ export class Explore {
     Object.assign(this, o); this.zones = ZONES; this.zone = ZONES.pit; this.land = createLand(o); this.far = o.camera.far; this.land.root.visible = false;
     this.world.groundAt = null; this.busy = false;
   }
-  get cast() { return [this.F.me, this.F.them].filter(Boolean); }      // one of you, when exploring alone
+  get cast() { return this.alone ? [this.F.me] : [this.F.me, this.F.them]; }
   get solids() { return this.land.solids[this.zone.id]; }
   ground(x, z) { return Math.hypot(x, z) < 16 ? this.world.walk((this.tmp ||= new THREE.Vector3()).set(x, 0, z), 0).y : ground(x, z); }
   walk(p, r = .35) {
