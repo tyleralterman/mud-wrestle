@@ -1,7 +1,7 @@
 // Other people out in the world: draws whoever is nearby, floats their clay name over them, and notices when you bump into one.
 // Positions come from MudNet.world and are only ever numbers; names and parts are ones the game itself deals out.
 import * as THREE from 'three';
-import { Fighter, loadCharacter } from './fighter.js?v=1798241220';
+import { Fighter, loadCharacter } from './fighter.js?v=1798243409';
 
 const MOST = 4, NEAR = 45, BUMP = 1.1, APART = 2.6, SPEED = 1.55;     // how many are drawn, from how far, when they touch, how far before they can touch again
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = v => Number.isFinite(v);

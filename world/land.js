@@ -2,7 +2,7 @@
 // Nothing here is a real light. Candlelight is worked out once, when the land is made, and stored in the clay (see bake).
 // The pit itself (about 17 units round the origin), lights, sky and splats belong to the world module.
 import * as THREE from 'three';
-import { clayMaterial } from './clay.js?v=1798241220';
+import { clayMaterial } from './clay.js?v=1798243409';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const ZONES = {

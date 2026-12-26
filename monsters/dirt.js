@@ -1,6 +1,6 @@
 // The growing shadow, jumping pebbles, flying clods and footprints around a giant.
 import * as THREE from 'three';
-import { giantClay } from './clay.js?v=1798243174';
+import { giantClay } from './clay.js?v=1798243409';
 
 const lumpy = (geo, k, f) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = 1 + k * (Math.sin(x * f + 1.3) * Math.cos(y * f * .9 + z * f) + .5 * Math.sin(z * f * 2.1 + x)); p.setXYZ(i, x * s, y * s, z * s); } geo.computeVertexNormals(); return paint(geo); };
 const paint = geo => { const n = geo.attributes.position.count; geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); return geo; };
