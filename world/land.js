@@ -143,7 +143,7 @@ export function createLand({ scene }) {
       for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + .3, X = x + 1 + Math.cos(a) * 5, Z = z + Math.sin(a) * 5; lump('swamp', roll, [X, y + 10.4, Z], [.04, .45, .04], STONE[0]); glow(X, y + 9.3, Z, .3, .38, .3, FIRE[i % 3]); flames.push([X, y + 9.4, Z, 4, 1.5, 0]); } }
     shroom(cx - 9, cz - 7, 6.5, 3.2, CAPS[1], -.8); shroom(cx + 11, cz - 3, 5, 2.6, CAPS[2], .7);
     for (let i = 0; i < 9; i++) { const a = R() * TAU, r = 4 + R() * 9; const [x, , z] = at(o, a, r); if (POOLS.some(p => Math.hypot(x - p[0], z - p[1]) < p[2] + .5)) continue; shroom(x, z, .9 + R() * 1.8, .5 + R() * .7, CAPS[i % 3], (R() - .5) * .4); }
-    for (const [x, z, r] of POOLS) lump('pools', knob, [x, 1.26, z], [r * 1.35, .07, r * 1.35], '#3d2a28', [0, r, 0], .06);
+    for (const [x, z, r] of POOLS) lump('pools', knob, [x, 1.26, z], [r * 1.35, .07, r * 1.35], '#33211d', [0, r, 0], .06);
     for (const [i, [x, z, r]] of POOLS.entries()) { const a = i * 2.1, X = x + Math.cos(a) * r * .4, Z = z + Math.sin(a) * r * .4, s = .13 + i % 3 * .05; lump('swamp', bead, [X, 1.3, Z], [s * 3.4, s * 2.6, s * 3], '#39483f'); for (const d of [-1, 1]) glow(X + d * s * 1.4, 1.36 + s * 2.1, Z + s * 1.7, s, s * 1.1, s, FIRE[2]); }        // eyes, just above the mud
     for (let i = 0; i < 9; i++) { const a = i * 2.4 + 1, [x, y, z] = at(o, a, 14.8 + i % 3), s = .12 + i % 2 * .07; for (const d of [-1, 1]) glow(x + d * s * 1.5, y + .7 + i % 3 * .5, z, s, s * (i % 3 ? 1.1 : .5), s, FIRE[2]); }
     for (const [dx, dz, h] of [[-5, 8, 1.1], [2.5, 6.6, .8], [6.6, -2.2, 1.2], [-3.4, -5, .9], [10.2, 1.6, .8], [-10, 3.4, 1.3]]) { const x = cx + dx, z = cz + dz; candle('swamp', x, ground(x, z), z, h, 6, 1.8); solid('swamp', x, z, h * .2); }
@@ -152,7 +152,7 @@ export function createLand({ scene }) {
     const o = ZONES.dunes, [x, z] = o.centre;
     for (let i = 0; i < 26; i++) { const k = i / 25, a = k * TAU * 3.2, r = 5.4 * (1 - k * .82), X = x - 6 + Math.cos(a) * r, Y = 2.2 + k * 13, Z = z - 25 + Math.sin(a) * r; lump('dunes', knob, [X, Y, Z], [2.1 - k, 1.5 - k * .5, 2.1 - k], i % 2 ? '#6e6052' : '#83755f', [0, a, 0], .1); if (i % 2) { const q = r + 2 - k * .7; glow(x - 6 + Math.cos(a) * q, Y, z - 25 + Math.sin(a) * q, .34, .42, .34, FIRE[i % 3]); flames.push([x - 6 + Math.cos(a) * (q + .8), Y, z - 25 + Math.sin(a) * (q + .8), 5, 1.8, 0]); } }
     fire(x - 6, 17.2, z - 25, .9, 9, 4);
-    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) for (let j = 0; j < 6; j++) { const a = j / 5 * 1.5, X = x + 3 + i * 2.4, Z = z - 6 + s * Math.cos(a) * 3.2; lump('dunes', bead, [X, 1.3 + Math.sin(a) * 4.6, Z], [.36, .62, .5], WAX[1], [s * (a - .2), 0, 0], .1); if (!j) solid('dunes', X, Z, .5); }
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) for (let j = 0; j < 6; j++) { const a = j / 5 * 1.5, X = x + 3 + i * 2.4, Z = z - 6 + s * Math.cos(a) * 3.2; lump('dunes', bead, [X, 1.3 + Math.sin(a) * 4.6, Z], [.36, .62, .5], '#8f7d62', [s * (a - .2), 0, 0], .1); if (!j) solid('dunes', X, Z, .5); }
     for (let i = 0; i < 5; i++) candle('dunes', x + 3 + i * 2.4, 5.9, z - 6, .7 + i % 2 * .3, 7, 2.6);
     for (let i = 0; i < 9; i++) rock(o, i * 2.4 + .6, 7 + (i % 4) * 2.7, .5 + R() * 1.1, STONE[i % 2]);
     for (let i = 0; i < 8; i++) { const [X, Y, Z] = at(o, i * 2.4 + 1.7, 5 + (i % 4) * 3), h = .7 + i % 3 * .3; candle('dunes', X, Y, Z, h, 6, 1.9); solid('dunes', X, Z, h * .2); }

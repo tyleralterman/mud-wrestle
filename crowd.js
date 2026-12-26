@@ -41,7 +41,8 @@ export function createCrowd({ scene, camera, explore, F, CAST, parts, canBump = 
 
   function update(dt) {
     if (closed || !F.me) return; pickAt -= dt; if (pickAt <= 0) { pickAt = .4; choose(); }
-    for (const [id, o] of here) {
+    const taken = [];                        // where names already stand on the screen
+    for (const [id, o] of [...here].sort((a, b) => (a[1].away ?? 99) - (b[1].away ?? 99))) {
       const p = out.get(id); if (!p || !real(p)) { drop(id); continue; } const f = o.f, s = p.state; if (!f) continue;
       const mode = p.busy ? 'fight' : s.mode || 'walk', flat = mode !== 'walk' && mode !== 'fly', q = 1 - Math.exp(-8 * dt), d = Math.hypot(s.x - f.pos.x, s.z - f.pos.z);
       if (d > 12) f.pos.set(s.x, 0, s.z);    // they flew here: don't slide them across the land
@@ -54,10 +55,15 @@ export function createCrowd({ scene, camera, explore, F, CAST, parts, canBump = 
       if (o.hop) { o.hop = Math.max(0, o.hop - dt); f.lift = Math.sin((1 - o.hop / .46) * Math.PI) * .55; if (!o.hop) { f.lift = 0; f.squash(-9); } }
       const melt = flat ? 1 : 0; if (f.melt !== melt) { f.melt += Math.sign(melt - f.melt) * Math.min(Math.abs(melt - f.melt), dt * 3); f.model.traverse(n => { if (n.name.startsWith('socket_')) n.visible = f.melt < .3; }); }
       dress(o, p); f.update(dt);
-      const away = Math.hypot(f.pos.x - F.me.pos.x, f.pos.z - F.me.pos.z), show = shown && mode !== 'fly'; f.root.visible = show;
+      const away = Math.hypot(f.pos.x - F.me.pos.x, f.pos.z - F.me.pos.z), show = shown && mode !== 'fly'; o.away = away; f.root.visible = show;
       if (o.shade !== away < 4) { o.shade = away < 4; f.model.traverse(n => { if (n.isMesh) n.castShadow = o.shade; }); }   // only close neighbours are drawn twice, for their shadow
-      v.copy(f.root.position); v.y += flat ? .75 : 1.35; v.project(camera); const on = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && away < 26;
-      o.tag.hidden = !on; if (on) o.tag.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px, ${(1 - v.y) / 2 * innerHeight}px) translate(-50%, -100%) scale(${Math.max(.62, Math.min(1, 7 / (away + 3)))})`;
+      v.copy(f.root.position); v.y += flat ? .75 : 1.35; v.project(camera); const on = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && away < 22;
+      o.tag.hidden = !on;
+      if (on) {                              // nearest first: a name that would cover another moves up, and none leaves the screen
+        const k = Math.max(.7, Math.min(1, 7 / (away + 3))), w = (o.wide ||= o.tag.offsetWidth) * k / 2, x = Math.max(w + 8, Math.min(innerWidth - w - 8, (v.x + 1) / 2 * innerWidth)); let y = (1 - v.y) / 2 * innerHeight;
+        for (const t of taken) if (Math.abs(t.x - x) < t.w + w + 8 && Math.abs(t.y - y) < 26) y = t.y - 26;
+        taken.push({ x, y, w }); o.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%) scale(${k})`;
+      }
       if (away > APART) o.near = false;
       else if (away < BUMP && !o.near && shown && !p.busy && (mode === 'walk' || mode === 'pile') && canBump()) { o.near = true; f.squash(-12); onBump(p); }
     }
