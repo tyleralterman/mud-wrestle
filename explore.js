@@ -1,7 +1,7 @@
 // Exploring: the view over the clay land where the winner picks a place, the flight there, and which place you are in.
 import * as THREE from 'three';
-import { ease } from './juice.js?v=1798241220';
-import { createLand, ground, ZONES } from './world/land.js?v=1798241220';
+import { ease } from './juice.js?v=1798243174';
+import { createLand, ground, ZONES } from './world/land.js?v=1798243174';
 
 const $ = id => document.getElementById(id), smooth = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
 const HAZE = { roam: [26, 210], high: [90, 330] };
@@ -11,7 +11,7 @@ export class Explore {
     Object.assign(this, o); this.zones = ZONES; this.zone = ZONES.pit; this.land = createLand(o); this.far = o.camera.far; this.land.root.visible = false;
     this.world.groundAt = null; this.busy = false;
   }
-  get cast() { return [this.F.me, this.F.them].filter(Boolean); }      // one of you, when exploring alone
+  get cast() { return this.alone ? [this.F.me] : [this.F.me, this.F.them]; }
   get solids() { return this.land.solids[this.zone.id]; }
   ground(x, z) { return Math.hypot(x, z) < 16 ? this.world.walk((this.tmp ||= new THREE.Vector3()).set(x, 0, z), 0).y : ground(x, z); }
   walk(p, r = .35) {
@@ -38,7 +38,7 @@ export class Explore {
   kindFor(id, key = 0) { const k = ZONES[id].kinds, left = k.filter(x => x !== this.lastKind); const list = left.length ? left : k; return list[Math.abs(Math.floor(key)) % list.length] || null; }
 
   /* ---------- choosing ---------- */
-  signs() { return Object.values(ZONES).filter(z => z.id !== this.zone.id); }
+  signs() { return Object.values(ZONES).filter(z => this.alone || z.id !== this.zone.id); }      // alone, you may also just go back to where you were
   /** Rise up and look over the land. With pick, resolves to the tapped place. */
   look(pick, onPick) {
     this.world.setMode?.('roam'); this.open('high'); this.looking = true; this.view();
@@ -74,13 +74,13 @@ export class Explore {
   /* ---------- the flight: crouch, flung over the land, splat ---------- */
   async travel(to, host, alive = () => true) {
     const { me, them } = this.F, { clock, rig, sfx, world } = this, zone = ZONES[to] || ZONES.pit, i = host ? 0 : 1;
-    this.close(); this.busy = true; this.open('roam');
-    const ends = them ? [[me, zone.spawns[i], -.6], [them, zone.spawns[1 - i], .6]] : [[me, zone.spawns[i], 0]], start = new THREE.Vector3(this.zone.centre[0], 0, this.zone.centre[1]);
+    this.close(); this.busy = true; this.open('roam'); const solo = this.alone;
+    const ends = [[me, zone.spawns[i], solo ? 0 : -.6], [them, zone.spawns[1 - i], .6]], start = new THREE.Vector3(this.zone.centre[0], 0, this.zone.centre[1]);
     const goal = new THREE.Vector3(zone.centre[0], 0, zone.centre[1]), dir = goal.clone().sub(start).setY(0), dist = Math.max(1, dir.length()); dir.normalize();
     const side = new THREE.Vector3(-dir.z, 0, dir.x), yaw = Math.atan2(dir.x, dir.z), top = 10 + dist * .1, dur = 3 + dist * .017;
     const path = ends.map(([f, [x, z], s]) => { const a = start.clone().addScaledVector(side, s); a.y = this.ground(a.x, a.z); const b = new THREE.Vector3(x, 0, z); b.y = to === 'pit' ? world.walk(b.clone()).y : ground(x, z); f.pos.copy(a); f.yaw = yaw; f.pitch = f.roll = f.lift = 0; f.smooth = true; f.play('Ready', { loop: true }); return { f, a, b, s }; });
     // Behind them, close, while they wind up.
-    const mid = path[0].a.clone().lerp(path[path.length - 1].a, .5);
+    const mid = path[0].a.clone().lerp(path[1].a, solo ? 0 : .5);
     rig.to([mid.x - dir.x * 4.4, mid.y + 1.5, mid.z - dir.z * 4.4], [mid.x + dir.x * 4, mid.y + 1.5, mid.z + dir.z * 4], 56, 6); rig.cut(); world.follow?.(mid);
     for (const p of path) { p.f.sqGoal = -.42; p.f.force = true; }
     sfx.play('mudpile', { power: .7 }); await clock.wait(.75); if (!alive()) return this.end();
@@ -95,7 +95,7 @@ export class Explore {
         f.yaw = yaw; f.pitch = 1.25 * smooth(r, .02, .2) - smooth(r, .82, 1) * 1.25; f.roll = Math.sin(r * 9 + s * 2.6 + 1.4) * .5 * up + (s < 0 ? -1 : 1) * smooth(r, .4, .62) * Math.PI * 2; f.sqGoal = .3 * (1 - fan);
       }
       // The camera trails behind and a little above, then drops in for the landing.
-      at.copy(me.pos).lerp((them || me).pos, .5 * (1 - smooth(fan, 0, .3))); const back = mix(7, 3.6, fan) , high = mix(1.5 + up * 1.3, 1.65, fan);
+      at.copy(me.pos).lerp(them.pos, solo ? 0 : .5 * (1 - smooth(fan, 0, .3))); const back = mix(7, 3.6, fan) , high = mix(1.5 + up * 1.3, 1.65, fan);
       look.copy(at).addScaledVector(dir, 5); look.y -= up * 1.5 * (1 - fan); rig.goal.speed = 7;
       rig.to([at.x - dir.x * back, Math.max(at.y + high, this.ground(at.x - dir.x * back, at.z - dir.z * back) + 1), at.z - dir.z * back], [look.x, look.y + .5, look.z], mix(58 + up * 8, 56, fan), 9); rig.cut();
       world.follow?.(me.pos); if (r > whoosh) { whoosh += .24; sfx.play('whoosh', { power: .7 }); }

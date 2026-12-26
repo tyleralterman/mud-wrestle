@@ -1,7 +1,7 @@
 // Other people out in the world: draws whoever is nearby, floats their clay name over them, and notices when you bump into one.
 // Positions come from MudNet.world and are only ever numbers; names and parts are ones the game itself deals out.
 import * as THREE from 'three';
-import { Fighter, loadCharacter } from './fighter.js?v=1798241220';
+import { Fighter, loadCharacter } from './fighter.js?v=1798243174';
 
 const MOST = 4, NEAR = 45, BUMP = 1.1, APART = 2.6, SPEED = 1.55;     // how many are drawn, from how far, when they touch, how far before they can touch again
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = v => Number.isFinite(v);
@@ -58,8 +58,8 @@ export function createCrowd({ scene, camera, explore, world, F, CAST, parts, can
   const away = () => { for (const o of here.values()) { if (o.f) o.f.root.visible = false; if (o.tag) o.tag.hidden = true; } };
   return {
     update, hide() { shown = false; away(); }, show() { shown = true; pickAt = 0; for (const o of here.values()) o.near = true; },   // after a wrestle, step apart before the next bump
-    /** The closest player being drawn, for the arrow: { id, pos, away } or null. */
-    get nearest() { let best = null; for (const o of here.values()) if (o.f?.root.visible) { const a = Math.hypot(o.f.pos.x - F.me.pos.x, o.f.pos.z - F.me.pos.z); if (!best || a < best.away) best = { id: o.id, pos: o.f.pos, away: a }; } return best; },
+    /** The closest player being drawn, for the arrow: { x, z, away } or null. */
+    nearest() { let best = null; for (const o of here.values()) if (o.f?.root.visible) { const { x, z } = o.f.pos, a = Math.hypot(x - F.me.pos.x, z - F.me.pos.z); if (!best || a < best.away) best = { x, z, away: a, id: o.id }; } return best; },
     get size() { return here.size; }, close() { closed = true; for (const id of [...here.keys()]) drop(id); signs.remove(); },
   };
 }
