@@ -154,7 +154,9 @@ export function create(game) {
     preload: k => loadGiant(k).catch(() => {}),
     async enter(z) {
       api.leave(); const my = ++token, kind = z.kind || z.kinds?.[0]; if (!KINDS[kind]) return;
-      if (game.explore) game.explore.lastKind = kind; const gltf = await loadGiant(kind); if (my !== token) return;
+      if (game.explore) game.explore.lastKind = kind;
+      if (game.alone) game.net.round += 1 + Math.floor(Math.random() * 97);   // alone there are no matches to count, so each visit stirs the choice of giant
+      const gltf = await loadGiant(kind); if (my !== token) return;
       api.horizon(null);
       zone = { ...z, centre: z.centre || z.center || [0, 0], radius: z.radius || 18 }; T = 0; both = 0; seen = 0; cur = guest = null; near = 0;
       P.me = fresh(); P.them = fresh();
