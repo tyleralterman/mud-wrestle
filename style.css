@@ -142,7 +142,8 @@ h1 { --face: #f3a04a; --back: #4a2212; }
 #finder i { --shape: arrow; --face: #ffc42e; --back: #4a2212; --puff: 9; }
 #stick { --shape: ball; --face: #8f5230; --puff: 16; } #stick i { --shape: ball; --face: #f3dcae; --puff: 26; }
 #bar { --slab: #4a2212; --round: 15; --puff: 7; } #bar i { --slab: #ffc42e; --round: 11; --puff: 9; }
-#alone { position: fixed; top: calc(12px + var(--st)); left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; } #alone button { pointer-events: auto; min-width: 92px; padding: 10px 16px 13px; font-size: 21px; } #menu { --slab: #eccf9c; }
+#alone { position: fixed; top: calc(12px + var(--st)); left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; } #alone button { pointer-events: auto; min-width: 92px; padding: 10px 16px 13px; font-size: 21px; } #menu, #quit { --slab: #eccf9c; }
+#quit { position: fixed; top: calc(84px + var(--st)); left: 14px; z-index: 8; width: auto; min-width: 92px; padding: 10px 16px 13px; font-size: 21px; } #quit[hidden] { display: none; }
 .sign { --slab: var(--c); --round: 26; --puff: 12; --tail: 1; position: absolute; }
 .print { width: 60px; height: 70px; border-radius: 0; background: var(--thumb) center / contain no-repeat; }
 #wipe { inset: 0; background: none; clip-path: none !important; transition: none; overflow: hidden; } #wipe.on { clip-path: none; }

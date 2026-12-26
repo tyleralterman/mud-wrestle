@@ -2,17 +2,17 @@
 // Covers about 17 units round the origin; world/land.js carries on from there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clayMaterial } from './clay.js?v=1798243613';
-import { createParts } from './parts.js?v=1798243613';
-import { createHands } from './hands.js?v=1798243613';
+import { clayMaterial } from './clay.js?v=1798244037';
+import { createParts } from './parts.js?v=1798244037';
+import { createHands } from './hands.js?v=1798244037';
 
 export const NIGHT = { haze: '#22345a', low: '#34507c', high: '#111a38', ground: '#43444f', ground2: '#595a64', mud: '#2c211f', mud2: '#46342d', candle: '#ffb878', moon: '#9db8ff' };
 const step = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, TAU = Math.PI * 2, FPS = 12;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-const file = await new GLTFLoader().loadAsync(new URL('./world.glb?v=1798243613', import.meta.url).href);
+const file = await new GLTFLoader().loadAsync(new URL('./world.glb?v=1798244037', import.meta.url).href);
 const shape = {}; file.scene.traverse(o => { if (o.isMesh) shape[o.name] = o.geometry; });
-const clayTile = new THREE.TextureLoader().load(new URL('./clay.jpg?v=1798243613', import.meta.url).href);
+const clayTile = new THREE.TextureLoader().load(new URL('./clay.jpg?v=1798244037', import.meta.url).href);
 clayTile.wrapS = clayTile.wrapT = THREE.RepeatWrapping;
 
 // Repeatable scatter, the same on both phones.
@@ -85,12 +85,19 @@ float r = (k.g * .9 - k.r * .5) + (m.g - m.r) * .5; gl_FragColor = vec4(q * (1. 
   /* ---------- ground and mud wall: one sheet, fine near the pit and coarse far off ---------- */
   const paint = (g, tint) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { tint(p.getX(i), p.getZ(i), p.getY(i)); c.set([C.r, C.g, C.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
   const warm = new THREE.Color('#ff9a4a'), c1 = new THREE.Color(), glow = (x, z, k = 1) => { const l = lit(x, z) * k; C.r += C.r * l * 1.7 + warm.r * l * .07; C.g += C.g * l * .85 + warm.g * l * .05; C.b += C.b * l * .1; };
-  const g1 = new THREE.Color(NIGHT.ground), g2 = new THREE.Color(NIGHT.ground2), m1 = new THREE.Color(NIGHT.mud), m2 = new THREE.Color(NIGHT.mud2);
+  const g1 = new THREE.Color(NIGHT.ground), g2 = new THREE.Color(NIGHT.ground2), m1 = new THREE.Color(NIGHT.mud), m2 = new THREE.Color(NIGHT.mud2), beyond = new THREE.Color('#545259');
   const rings = [1.62, 1.74, 1.8, 1.86, 1.92, 1.98, 2.04, 2.1, 2.16, 2.22, 2.28, 2.34, 2.4, 2.48, 2.6, 2.8, 3.1, 3.5, 4, 4.6, 5.3, 6.1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], SEG = 176, P = [], I = [];
   rings.forEach((r, j) => { for (let i = 0; i < SEG; i++) { const a = i / SEG * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r; P.push(x, j ? floorAt(x, z) : -.12, z); if (j) { const n = (i + 1) % SEG, a0 = (j - 1) * SEG; I.push(a0 + i, a0 + n, j * SEG + i, a0 + n, j * SEG + n, j * SEG + i); } } });
+  const soil = (x, z, y) => { const q = Math.hypot(x, z) + .10 * wob(x * 4, z * 4); C.copy(m1).lerp(m2, step(y, .02, .3) * .9 + .1).multiplyScalar(1.25); c1.copy(g1).lerp(g2, .5 + .5 * wob(x, z)).lerp(beyond, step(q, 11, 17)); const o = step(q, 2.35, 2.75); C.lerp(c1, o); glow(x, z, .4 + .6 * o); };
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sheet.setIndex(I); sheet.computeVertexNormals();
-  paint(sheet, (x, z, y) => { const q = Math.hypot(x, z) + .10 * wob(x * 4, z * 4); C.copy(m1).lerp(m2, step(y, .02, .3) * .9 + .1).multiplyScalar(1.25); c1.copy(g1).lerp(g2, .5 + .5 * wob(x, z)); const o = step(q, 2.35, 2.75); C.lerp(c1, o); glow(x, z, .4 + .6 * o); });
+  paint(sheet, soil);
   const earth = new THREE.Mesh(sheet, clayMaterial({ vertexColors: true, roughness: .72, size: 1.5, bump: 2.6 })); earth.receiveShadow = true; root.add(earth);
+  // A hem laid over the land beyond, fading out, so no edge shows from the air. The land has no gaps from 17.4 on.
+  const hem = new THREE.RingGeometry(15.5, 23, 88, 12).rotateX(-Math.PI / 2), hp = hem.attributes.position; for (let i = 0; i < hp.count; i++) hp.setY(i, floorAt(hp.getX(i), hp.getZ(i)));
+  hem.computeVertexNormals(); paint(hem, soil); const rgb = hem.attributes.color, rgba = new Float32Array(rgb.count * 4); for (let i = 0; i < rgb.count; i++) rgba.set([rgb.getX(i), rgb.getY(i), rgb.getZ(i), 1 - step(Math.hypot(hp.getX(i), hp.getZ(i)), 17.4, 23)], i * 4);
+  hem.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+  const fade = new THREE.Mesh(hem, clayMaterial({ vertexColors: true, roughness: .72, size: 1.5, bump: 2.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); fade.receiveShadow = true; fade.visible = false; root.add(fade);
+  let laid = false; const drape = () => { laid = true; for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), z = hp.getZ(i); hp.setY(i, Math.max(floorAt(x, z), api.groundAt(x, z)) + .07 * step(Math.hypot(x, z), 15.5, 16.2)); } hp.needsUpdate = true; hem.computeVertexNormals(); hem.computeBoundingSphere(); };
 
   // Wet mud inside the ring: a sheet that dents, ripples and slowly oozes flat again.
   const N = 64, SIZE = 4.0, geo = new THREE.PlaneGeometry(SIZE, SIZE, N - 1, N - 1).rotateX(-Math.PI / 2), pos = geo.attributes.position;
@@ -141,16 +148,17 @@ float r = (k.g * .9 - k.r * .5) + (m.g - m.r) * .5; gl_FragColor = vec4(q * (1. 
   };
 
   const parts = createParts({ scene }), hands = createHands({ scene, camera, parts, emit });
-  let t = 0, frame = -1, mode = 'fight'; const eye = V(), side = V(), ahead = V();
+  let t = 0, frame = -1, mode = 'fight'; const focus = V(), eye = V(), side = V(), ahead = V();
   function photograph() {                          // twelve times a second: flames are swapped, lights waver
     const f = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
     key.intensity = 1.85 + .14 * f(frame, 1); lamp.intensity = 2.5 + .9 * f(frame, 2); small.material.size = .94 + .14 * f(frame, 3);
-    // while wrestling, candles standing between the camera and the fighters duck out of the shot
-    camera.getWorldPosition(eye); ahead.set(-eye.x, 0, -eye.z); const far = ahead.length() || 1; ahead.divideScalar(far); side.set(-ahead.z, 0, ahead.x);
+    // candles standing between the camera and the players duck out of the shot
+    camera.getWorldPosition(eye); ahead.set(focus.x - eye.x, 0, focus.z - eye.z); const far = ahead.length() || 1; ahead.divideScalar(far); side.set(-ahead.z, 0, ahead.x);
     const at = small.geometry.attributes.position; const seen = [0, 0, 0];
     lits.forEach((c, i) => {
       const dx = c.x - eye.x, dz = c.z - eye.z, z = dx * ahead.x + dz * ahead.z, x = Math.abs(dx * side.x + dz * side.z);
-      const hide = mode === 'fight' ? z < far - .9 && Math.hypot(c.x, c.z) < 5 && (z < .8 || x / z < .34) : dx * dx + dz * dz < 3.2 && Math.abs(c.y - eye.y) < 3, s = hide ? 0 : c.s, k = c.size, n = seen[k]++;
+      const hide = mode === 'fight' ? z < far - .9 && Math.hypot(c.x, c.z) < 5 && (z < .8 || x / z < .34)
+        : Math.abs(c.y - eye.y) < 3 && (dx * dx + dz * dz < 3.2 || z > 0 && z < far - .25 && x < .55 && c.y + .15 > mix(eye.y, focus.y, z / far)), s = hide ? 0 : c.s, k = c.size, n = seen[k]++;
       O.position.set(c.x, c.y, c.z); O.rotation.set(.16 * (f(frame, i) - .5), f(frame, i + 9) * 6, .22 * (f(i, frame) - .5)); O.scale.set(s, s * (.85 + .4 * f(frame, i + 40)), s); O.updateMatrix(); flame.setMatrixAt(i, O.matrix);
       if (c.hidden !== hide) { c.hidden = hide; O.position.y = floorAt(c.x, c.z); O.rotation.set(0, c.turn, 0); O.scale.setScalar(s); O.updateMatrix(); wax[k].setMatrixAt(n, O.matrix); wax[k].instanceMatrix.needsUpdate = true; at.setY(i, hide ? -50 : c.y + .06); at.needsUpdate = true; }
     });
@@ -162,7 +170,7 @@ float r = (k.g * .9 - k.r * .5) + (m.g - m.r) * .5; gl_FragColor = vec4(q * (1. 
     /** Height of the ground, ignoring anything standing on it. */
     ground(x, z) { return api.groundAt ? api.groundAt(x, z) : floorAt(x, z); },
     setMode(m) { mode = m; [scene.fog.near, scene.fog.far] = [9, 40]; frame = -1; if (m !== 'roam') api.follow(V()); },
-    follow(p) { key.position.copy(p).add(KEY); key.target.position.copy(p); key.target.updateMatrixWorld(); lamp.position.set(p.x + .2, p.y + 1.15, p.z + 1.4); },
+    follow(p) { focus.copy(p); key.position.copy(p).add(KEY); key.target.position.copy(p); key.target.updateMatrixWorld(); lamp.position.set(p.x + .2, p.y + 1.15, p.z + 1.4); },
     walk(p, rad = .35) {
       if (rad > 0) {
         for (const [x, z, s] of solid) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1e-3, m = s + rad; if (d < m) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
@@ -172,7 +180,7 @@ float r = (k.g * .9 - k.r * .5) + (m.g - m.r) * .5; gl_FragColor = vec4(q * (1. 
     },
     on(n, f) { (events[n] ||= []).push(f); },
     update(dt) {
-      hands.update(dt); sky.position.copy(camera.position); t += dt;
+      hands.update(dt); fade.visible = !!api.groundAt; if (fade.visible && !laid) drape(); sky.position.copy(camera.position); t += dt;
       const n = Math.floor(t * FPS); if (n !== frame) { frame = n; photograph(); }
       if (dt > 0 && calm < 4) {
         calm += dt;

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798243613';
-import { Fighter, loadCharacter } from './fighter.js?v=1798243613';
-import { watchGestures } from './gestures.js?v=1798243613';
-import { Roam } from './roam.js?v=1798243613';
-import { Explore } from './explore.js?v=1798243613';
-import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798243613';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798243613';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798244037';
+import { Fighter, loadCharacter } from './fighter.js?v=1798244037';
+import { watchGestures } from './gestures.js?v=1798244037';
+import { Roam } from './roam.js?v=1798244037';
+import { Explore } from './explore.js?v=1798244037';
+import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798244037';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798244037';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -511,7 +511,7 @@ async function backAlone(zone, left) {        // after wrestling somebody met in
 function goAlone(zone = 'pit') {
   net?.close?.(); $('lost').hidden = true; explore.set(zone);
   net = { alone: true, local: true, side: 'host', zone, seed: Math.floor(Math.random() * 1e6), round: 0, send() {}, move() {}, pick() {}, on() {}, close() {} };
-  if (online && online.as !== myCast + looks.join()) goOffline();                          // you look different now
+  if (online) { try { online.setProfile({ character: myCast, parts: looks }); } catch {} }           // the hands may have changed you
   goOnline(); return begin(other(), net);
 }
 /* ---------- other people who are exploring right now ----------
@@ -520,9 +520,9 @@ let online = null, crowd = null, asking = 0;
 async function goOnline() {
   if (online || !window.MudNet?.world) return;
   try {
-    const { createCrowd, clayName } = await import('./crowd.js?v=1798243613'); if (online) return;
-    const name = Math.floor(Math.random() * 1e6), known = { character: Object.keys(CAST), parts: world.parts.list.map(p => p.id), move: Object.keys(LABEL) };
-    online = MudNet.world({ character: myCast, parts: looks, name }, { known }); online.as = myCast + looks.join();
+    const { createCrowd, clayName } = await import('./crowd.js?v=1798244037'); if (online) return;
+    const name = Math.floor(Math.random() * 1e5), known = { character: Object.keys(CAST), parts: world.parts.list.map(p => p.id), move: Object.keys(LABEL) };
+    online = MudNet.world({ character: myCast, parts: looks, name }, { known });
     crowd = createCrowd({ scene, camera, explore, world: online, F, CAST, parts: world.parts, canBump: () => met() && !asking, onBump: p => { asking = clock.t + 3; F.me.squash(-6); sfx.play('hit_light', { power: .6 }); online.bump(p.id); } });
     online.on('nomatch', () => { asking = 0; });
     online.on('match', ({ net: n, player }) => {
@@ -584,6 +584,7 @@ $('play').onclick = async () => {
     $('inviteText').textContent = code ? 'Joining…' : 'Invite your opponent'; $('copy').hidden = !!code || !net.shareUrl; $('url').textContent = '';
   } catch (e) { console.warn(e); $('inviteText').textContent = "Can't connect. Check your internet."; }
 };
+$('quit').onclick = () => { if (!net?.stranger) return; sfx.play('ui_tap', { power: .7 }); backAlone(net.stranger.zone); };
 $('copy').onclick = async () => { try { const r = await net.share(); if (r === 'failed') $('url').textContent = net.shareUrl; else $('inviteText').textContent = 'Waiting for them…'; $('copy').textContent = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Copy the link above' : 'Send the link'; } catch {} };
 $('back').onclick = () => { net?.close?.(); net = null; history.replaceState(null, '', location.pathname); $('play').textContent = 'Invite a friend'; home(); };
 $('again').onclick = () => { sfx.play('ui_tap', { power: .7 }); tell({ to: 'again' }); };
@@ -595,7 +596,7 @@ watchGestures(canvas, {
 });
 
 /* ---------- main loop ---------- */
-let last = performance.now(), slowFrames = 0;
+let last = performance.now(), slowFrames = 0; const still = { t: 0 };
 function frame(now) {
   const real = Math.min(.05, (now - last) / 1000); last = now; tick(real); renderer.render(scene, camera);
   slowFrames = real > .024 ? slowFrames + 1 : Math.max(0, slowFrames - 2);          // struggling phone: draw fewer pixels
@@ -604,7 +605,9 @@ function frame(now) {
 }
 function tick(real) {
   const dt = clock.step(real); F.me?.update(dt); model?.update(dt); F.them?.update(dt); world.update(dt); if (shownPhase !== phase) { const was = shownPhase; shownPhase = phase; each('phase', phase, was); }
-  if (crowd) { const on = phase === 'roam' && !!net?.alone; if (on !== crowd.on) { crowd.on = on; on ? crowd.show() : crowd.hide(); } if (on) { crowd.update(dt); if (roam) online.move(roam.state()); if (asking && clock.t > asking) asking = 0; } }
+  if (crowd) { const on = phase === 'roam' && !!net?.alone; if (on !== crowd.on) { crowd.on = on; on ? crowd.show() : crowd.hide(); } if (on) { crowd.update(dt); if (asking && clock.t > asking) asking = 0; }
+    if (roam && on) online.move({ ...roam.state(), mode: met() ? 'walk' : 'puddle' }); else if (F.me && net?.alone) online.move({ x: F.me.pos.x, z: F.me.pos.z, yaw: 0, v: 0, h: 0, q: explore.zone.id, mode: 'fly' }); }
+  if (shownPhase !== still.phase || picked !== still.picked) Object.assign(still, { phase: shownPhase, picked, t: clock.t }); $('quit').hidden = !(net?.stranger && clock.t - still.t > 14);      // never stuck with somebody who wandered off
   each('update', dt, phase); if (roam && phase === 'roam') roam.update(dt, camera); rig.step(real); explore?.update(); drawLens(real);
   if (tight !== null && F.me) frameBoth();
   if (phase === 'home') { const a = Math.sin(clock.t * .3) * .35; rig.to([Math.sin(a) * 3.6, 1, Math.cos(a) * 3.6], [0, tall() ? .02 : .3, 0], 48, 3); }
@@ -626,7 +629,7 @@ async function poser() {
 async function boot() {
   startClay();
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798243613')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798243613')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798244037')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798244037')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   explore = new Explore({ scene, camera, world, rig, clock, sfx, F, buzz, flash });
   await loadAddons();

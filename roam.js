@@ -84,7 +84,7 @@ export class Roam {
     let x = p.x, y = p.y; if (behind) { x = -x * 9; y = -Math.abs(y) * 9 - 1; }
     const inside = !behind && Math.abs(x) < .86 && Math.abs(y) < .7, m = inside ? 1 : Math.max(Math.abs(x) / .84, Math.abs(y) / .66);
     const sx = x / m, sy = y / m; el.style.left = (sx + 1) / 2 * innerWidth + 'px'; el.style.top = (1 - sy) / 2 * innerHeight + 'px';
-    el.firstElementChild.style.rotate = (inside ? 180 : Math.atan2(sx * innerWidth, sy * innerHeight) * 180 / Math.PI) + 'deg'; el.classList.toggle('close', gap < 3);
+    el.firstElementChild.style.rotate = (inside ? 180 : Math.atan2(sx * innerWidth, sy * innerHeight) * 180 / Math.PI) + 'deg'; el.classList.toggle('close', gap < 3); if (inside && this.alone) el.hidden = true;      // their name is already there
   }
   end() { this.over = true; this.off.forEach(f => f()); removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); document.getElementById('stick').hidden = document.getElementById('finder').hidden = true; this.world.setMode?.('fight'); for (const f of [this.F.me, this.F.them]) f.lift = 0; }
 }
