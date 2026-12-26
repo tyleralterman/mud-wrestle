@@ -11,6 +11,7 @@ export class Explore {
     Object.assign(this, o); this.zones = ZONES; this.zone = ZONES.pit; this.land = createLand(o); this.far = o.camera.far; this.land.root.visible = false;
     this.world.groundAt = null; this.busy = false;
   }
+  get cast() { return [this.F.me, this.F.them].filter(Boolean); }      // one of you, when exploring alone
   get solids() { return this.land.solids[this.zone.id]; }
   ground(x, z) { return Math.hypot(x, z) < 16 ? this.world.walk((this.tmp ||= new THREE.Vector3()).set(x, 0, z), 0).y : ground(x, z); }
   walk(p, r = .35) {
@@ -47,14 +48,15 @@ export class Explore {
       b.onclick = () => { if (this.chosen) return; this.choose(z.id); onPick(z.id); }; box.append(b);
     }
     this.chosen = null; const [x, z] = this.zone.centre;             // two figurines mark where you are
-    for (const [f, s] of [[this.F.me, -1], [this.F.them, 1]]) { f.pos.set(x + s * 2.1, this.ground(x, z), z); f.yaw = Math.PI; f.pitch = f.roll = f.lift = 0; f.smooth = true; f.root.scale.setScalar(4.6); f.play('LookAround', { loop: true }); }
+    for (const f of this.cast) { const s = this.cast.length < 2 ? 0 : f === this.F.me ? -1 : 1; f.pos.set(x + s * 2.1, this.ground(x, z), z); f.yaw = Math.PI; f.pitch = f.roll = f.lift = 0; f.smooth = true; f.root.scale.setScalar(4.6); f.play('LookAround', { loop: true }); }
   }
   view() {                                   // one fixed postcard of the land, so places are always where you left them
     const tall = innerHeight > innerWidth; this.rig.to(tall ? [2, 33, 40] : [2, 26, 34], tall ? [1, 1, -40] : [1, 2, -48], tall ? 58 : 48, 2.6);
   }
   choose(id) { this.chosen = id; for (const b of $('signs').children) b.classList.add(b.dataset.id === id ? 'yes' : 'no'); }
-  close() { if (this.looking) for (const f of [this.F.me, this.F.them]) f.root.scale.setScalar(1); this.looking = false; $('signs').hidden = true; }
+  close() { if (this.looking) for (const f of this.cast) f.root.scale.setScalar(1); this.looking = false; $('signs').hidden = true; }
   update() {                                 // keep the signs standing over their places
+    this.land.update(this.clock.t);
     if (!this.looking) return; const v = this.v ||= new THREE.Vector3(), used = [];
     if (innerWidth > innerHeight) {          // held sideways there is no room to stack them, so set them in a row, left to right as on the land
       const row = [...$('signs').children].sort((a, b) => v.set(ZONES[a.dataset.id].centre[0], 1.5, ZONES[a.dataset.id].centre[1]).project(this.camera).x - v.set(ZONES[b.dataset.id].centre[0], 1.5, ZONES[b.dataset.id].centre[1]).project(this.camera).x);

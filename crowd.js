@@ -1,0 +1,65 @@
+// Other people out in the world: draws whoever is nearby, floats their clay name over them, and notices when you bump into one.
+// Positions come from MudNet.world and are only ever numbers; names and parts are ones the game itself deals out.
+import * as THREE from 'three';
+import { Fighter, loadCharacter } from './fighter.js?v=1798241220';
+
+const MOST = 4, NEAR = 45, BUMP = 1.1, APART = 2.6, SPEED = 1.55;     // how many are drawn, from how far, when they touch, how far before they can touch again
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = v => Number.isFinite(v);
+
+/** world: MudNet.world. canBump(): false while you can't wrestle. onBump(player): once per meeting. */
+export function createCrowd({ scene, camera, explore, world, F, CAST, parts, canBump = () => true, onBump }) {
+  const here = new Map(), v = new THREE.Vector3(), signs = document.createElement('div'); signs.id = 'tags'; document.body.append(signs);
+  let shown = true, closed = false, pickAt = 0;
+
+  const gap = p => Math.hypot(p.state.x - F.me.pos.x, p.state.z - F.me.pos.z);
+  const real = p => p.state && num(p.state.x) && num(p.state.z) && Object.hasOwn(CAST, p.character);
+  async function add(p) {
+    const one = { id: p.id, f: null, tag: null, v: 0, hop: 0, hops: p.state.h || 0, step: 0, near: false, parts: '', moving: null }; here.set(p.id, one);
+    let g; try { g = await loadCharacter(CAST[p.character]); } catch { here.delete(p.id); return; }
+    if (closed || here.get(p.id) !== one) return;                    // they left while the model was loading
+    const s = world.players.get(p.id)?.state || p.state, f = one.f = new Fighter(CAST[p.character], g, 'them');
+    f.smooth = true; f.pos.set(s.x, 0, s.z); f.pos.y = explore.ground(s.x, s.z); f.yaw = num(s.yaw) ? s.yaw : 0; f.pitch = f.roll = f.lift = 0; f.play('Idle', { loop: true }); scene.add(f.root);
+    one.tag = document.createElement('b'); one.tag.className = 'tag'; one.tag.textContent = p.name; signs.append(one.tag);
+  }
+  function drop(id) { const o = here.get(id); here.delete(id); if (!o) return; if (o.f) { scene.remove(o.f.root); o.f.mats.forEach(({ m }) => m.dispose()); } o.tag?.remove(); }
+  function dress(o, p) {                     // put on whatever the giant hands have given them
+    const list = (p.parts || []).filter(id => parts.list.some(q => q.id === id)).slice(0, 6), key = list.join(); if (key === o.parts) return;
+    o.parts = key; parts.clear(o.f.model); for (const id of list) parts.attach(o.f.model, id);
+  }
+  function choose() {                        // the nearest few; someone already drawn gets a head start, so nobody flickers in and out
+    const want = [...world.players.values()].filter(p => real(p) && gap(p) < NEAR).sort((a, b) => gap(a) - gap(b) - (here.has(a.id) ? 2 : 0) + (here.has(b.id) ? 2 : 0)).slice(0, MOST), ids = new Set(want.map(p => p.id));
+    for (const id of [...here.keys()]) if (!ids.has(id)) drop(id);
+    for (const p of want) if (!here.has(p.id)) add(p);
+  }
+
+  function update(dt) {
+    if (closed || !F.me) return; pickAt -= dt; if (pickAt <= 0) { pickAt = .4; choose(); }
+    for (const [id, o] of here) {
+      const p = world.players.get(id); if (!p || !real(p)) { drop(id); continue; } const f = o.f, s = p.state; if (!f) continue;
+      const mode = p.busy ? 'fight' : s.mode || 'walk', flat = mode !== 'walk' && mode !== 'fly', q = 1 - Math.exp(-8 * dt), d = Math.hypot(s.x - f.pos.x, s.z - f.pos.z);
+      if (d > 12) f.pos.set(s.x, 0, s.z);    // they flew here: don't slide them across the land
+      else { const lead = flat ? 0 : (s.v || 0) * SPEED * .12; f.pos.x += (s.x + Math.sin(f.yaw) * lead - f.pos.x) * q; f.pos.z += (s.z + Math.cos(f.yaw) * lead - f.pos.z) * q; }
+      f.pos.y = explore.ground(f.pos.x, f.pos.z); if (num(s.yaw)) f.yaw += wrap(s.yaw - f.yaw) * q;
+      o.v = flat ? 0 : Math.max(0, Math.min(1, s.v || 0)); const moving = o.v > .08;
+      if (moving !== o.moving) { o.moving = moving; f.play(moving ? 'Travel' : 'Idle', { loop: true }); }
+      if (moving && f.action) f.action.timeScale = Math.max(.4, o.v * SPEED / (f.action.getClip().userData.speed || .6)); f.pitch = o.v * .1;
+      if ((s.h || 0) > o.hops && !o.hop) { o.hop = .46; f.squash(8); } o.hops = s.h || 0;
+      if (o.hop) { o.hop = Math.max(0, o.hop - dt); f.lift = Math.sin((1 - o.hop / .46) * Math.PI) * .55; if (!o.hop) { f.lift = 0; f.squash(-9); } }
+      const melt = flat ? 1 : 0; if (f.melt !== melt) { f.melt += Math.sign(melt - f.melt) * Math.min(Math.abs(melt - f.melt), dt * 3); f.model.traverse(n => { if (n.name.startsWith('socket_')) n.visible = f.melt < .3; }); }
+      dress(o, p); f.update(dt);
+      const away = Math.hypot(f.pos.x - F.me.pos.x, f.pos.z - F.me.pos.z), show = shown && mode !== 'fly'; f.root.visible = show;
+      if (o.shade !== away < 4) { o.shade = away < 4; f.model.traverse(n => { if (n.isMesh) n.castShadow = o.shade; }); }   // only close neighbours are drawn twice, for their shadow
+      v.copy(f.root.position); v.y += flat ? .75 : 1.35; v.project(camera); const on = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && away < 26;
+      o.tag.hidden = !on; if (on) o.tag.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px, ${(1 - v.y) / 2 * innerHeight}px) translate(-50%, -100%) scale(${Math.max(.62, Math.min(1, 7 / (away + 3)))})`;
+      if (away > APART) o.near = false;
+      else if (away < BUMP && !o.near && shown && !p.busy && (mode === 'walk' || mode === 'pile') && canBump()) { o.near = true; f.squash(-12); onBump(p); }
+    }
+  }
+  const away = () => { for (const o of here.values()) { if (o.f) o.f.root.visible = false; if (o.tag) o.tag.hidden = true; } };
+  return {
+    update, hide() { shown = false; away(); }, show() { shown = true; pickAt = 0; for (const o of here.values()) o.near = true; },   // after a wrestle, step apart before the next bump
+    /** The closest player being drawn, for the arrow: { id, pos, away } or null. */
+    get nearest() { let best = null; for (const o of here.values()) if (o.f?.root.visible) { const a = Math.hypot(o.f.pos.x - F.me.pos.x, o.f.pos.z - F.me.pos.z); if (!best || a < best.away) best = { id: o.id, pos: o.f.pos, away: a }; } return best; },
+    get size() { return here.size; }, close() { closed = true; for (const id of [...here.keys()]) drop(id); signs.remove(); },
+  };
+}
