@@ -43,6 +43,38 @@ Events arrive as fast as the network delivers them. If animations are still play
 ## Practice bot
 `MudNet.local(me, {opponent: {name, character}})`. When the bot wins, call `net.botMakeover([{self, other}, ...])` and it picks one. It answers `send('rematch')` with `rematch`.
 
+## Everyone who is online: `MudNet.world`
+```js
+const world = MudNet.world({ character: 'clive', name: 12, parts: ['horns'] },
+  { known: { character: ['clive', 'thinker'], parts: [...], move: ['shove', 'grab', 'dodge'] } });
+```
+Not a promise. It never throws, never waits, and is empty when offline. `{fake: 3}` gives made-up players and practice matches, with no network.
+
+| Call | What happens |
+|---|---|
+| `world.move({x, z, q, yaw, v, h, mode})` | Call every frame. `q` is the place. `mode` is `walk`, `pile`, `puddle`, `fly` or `fight`; only `walk` and `pile` can be bumped. |
+| `world.players` | The nearest 8 in your place: `{id, profile, state, busy}` |
+| `world.online` | Everyone it knows about, in any place (at most 40) |
+| `world.bump(id)` | Ask for a match. `false` if it can't happen now. Either phone or both may call it. |
+| `world.block(id)`, `world.leave()`, `world.setProfile({...})` | |
+
+Events: `players` (the list), `match` (`{net, player}`, on both phones), `nomatch` (`{id}`, after 2 seconds), `status` (`connecting`, `online`, `off`).
+
+The `net` from a match works like any other. Call `net.close()` when the wrestle ends; until then you show as busy. Its status can become `left`: end the match, nobody is coming back. Unknown moves and parts arrive as `null`. A reload ends a stranger match.
+
+**Off switch:** set `"open": false` in `world.json` and push. Every phone drops out of the shared world within a few minutes. Private links and solo play carry on.
+
+### What strangers can and can't do
+- They can see your character, parts, name number, place and position, under an id made fresh on each visit.
+- They can't send words. Anything that isn't a listed id, a plain id or a sane number is thrown away, and there is no chat. The game must still show only its own names and text.
+- They can't act as you. Every message is signed, and match rooms are agreed privately between the two phones.
+- They can't grab you from afar (4 units), or again within 15 seconds.
+- A flood is capped: 40 players tracked, about 250 messages a second read, about 12 a second from any one player. Someone determined could still fill the world with fakes, or crowd real players out. That is what the off switch is for.
+- They never get your IP address. The relay companies see it, as any website does.
+
+### Limits of the free relays
+EMQX and HiveMQ offer these for testing, with no promises. They suit friends and a small crowd, not a post that goes viral. The same code could move to a relay of our own, such as Cloudflare's free plan, by replacing the `Relay` class.
+
 ## Things to know
 - It uses free public relays, all at once, and needs only one of them. They come with no uptime promise. Checked 2026-12-25 from a desktop browser: EMQX and HiveMQ both worked, about 95 ms there and back. test.mosquitto.org did not answer and is only a spare.
 - Messages are encrypted with a key made from the room code. Anyone with the link can join while a seat is empty.
