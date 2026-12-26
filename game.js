@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798243409';
-import { Fighter, loadCharacter } from './fighter.js?v=1798243409';
-import { watchGestures } from './gestures.js?v=1798243409';
-import { Roam } from './roam.js?v=1798243409';
-import { Explore } from './explore.js?v=1798243409';
-import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798243409';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798243409';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798243613';
+import { Fighter, loadCharacter } from './fighter.js?v=1798243613';
+import { watchGestures } from './gestures.js?v=1798243613';
+import { Roam } from './roam.js?v=1798243613';
+import { Explore } from './explore.js?v=1798243613';
+import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798243613';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798243613';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -520,7 +520,7 @@ let online = null, crowd = null, asking = 0;
 async function goOnline() {
   if (online || !window.MudNet?.world) return;
   try {
-    const { createCrowd, clayName } = await import('./crowd.js'); if (online) return;
+    const { createCrowd, clayName } = await import('./crowd.js?v=1798243613'); if (online) return;
     const name = Math.floor(Math.random() * 1e6), known = { character: Object.keys(CAST), parts: world.parts.list.map(p => p.id), move: Object.keys(LABEL) };
     online = MudNet.world({ character: myCast, parts: looks, name }, { known }); online.as = myCast + looks.join();
     crowd = createCrowd({ scene, camera, explore, world: online, F, CAST, parts: world.parts, canBump: () => met() && !asking, onBump: p => { asking = clock.t + 3; F.me.squash(-6); sfx.play('hit_light', { power: .6 }); online.bump(p.id); } });
@@ -626,7 +626,7 @@ async function poser() {
 async function boot() {
   startClay();
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798243409')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798243409')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798243613')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798243613')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   explore = new Explore({ scene, camera, world, rig, clock, sfx, F, buzz, flash });
   await loadAddons();

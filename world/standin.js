@@ -1,8 +1,8 @@
 // Plain stand-in arena with the same functions as the real mudworld.js.
 import * as THREE from 'three';
-import { clayMaterial, sculpt, ball } from './clay3d.js?v=1798243409';
-import { createParts } from './parts.js?v=1798243409';
-import { createHands } from './hands.js?v=1798243409';
+import { clayMaterial, sculpt, ball } from './clay3d.js?v=1798243613';
+import { createParts } from './parts.js?v=1798243613';
+import { createHands } from './hands.js?v=1798243613';
 const N = 72, SIZE = 5.2; let sunFollow = false;
 
 export async function createMudWorld({ scene, camera }) {

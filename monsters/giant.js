@@ -2,7 +2,7 @@
 // Bones rest unrotated, so a bone's own axes match the giant's. +Y up, faces +Z.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { giantClay } from './clay.js?v=1798243409';
+import { giantClay } from './clay.js?v=1798243613';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -32,7 +32,7 @@ export class Giant {
     this.kind = kind; this.K = KINDS[kind]; this.ground = ground; this.on = on; this.size = this.K.scale || 1;
     // The file is used by one giant at a time, so it needs no copy.
     this.root = gltf.scene; this.root.scale.setScalar(this.size); this.bones = {}; this.rest = {};
-    this.root.traverse(o => { if (o.isMesh) { o.material = this.clay = giantClay({ wet: kind === 'worm' ? .05 : .3 }); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; } if (o.isBone) this.bones[o.name] = o; });
+    this.root.traverse(o => { if (o.isMesh) { o.material = this.clay = giantClay({ wet: kind === 'worm' ? .05 : .3, lift: .16 }); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; } if (o.isBone) this.bones[o.name] = o; });
     this.at0 ||= gltf.userData.rest ||= (() => { this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); const r = {}; for (const n in this.bones) r[n] = { w: this.bones[n].getWorldPosition(V()), p: this.bones[n].position.clone() }; return r; })();
     this.root.scale.setScalar(this.size);
     this.pos = V(); this.yaw = 0; this.t = Math.random() * 9; this.acc = 1; this.frames = 0; this.strike = null; this.look = null; this.jaw = 0; this.jawGoal = 0; this.up = kind === 'worm' ? 0 : 1; this.upGoal = this.up; this.feet = {}; this.pace = 0; this.nod = 0; this.surge = 0;

@@ -4,8 +4,8 @@
 //   if you are hit you are a puddle until your partner stands beside you. Both puddles: back to the start.
 // The host phone moves the giant. Each phone decides only whether its own player was hit.
 import * as THREE from 'three';
-import { Giant, KINDS, HOLD, BACK, loadGiant, clamp, smooth, wrap } from './giant.js?v=1798243409';
-import { Dirt } from './dirt.js?v=1798243409';
+import { Giant, KINDS, HOLD, BACK, loadGiant, clamp, smooth, wrap } from './giant.js?v=1798243613';
+import { Dirt } from './dirt.js?v=1798243613';
 
 const HIDE_AFTER = 1.1, RESCUE_NEAR = 1.7, RESCUE_TIME = .8, SAFE_AFTER = 5, ALONE = 25, SOLO = 4, MODES = ['far', 'hunt', 'search', 'fed'];
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -154,7 +154,9 @@ export function create(game) {
     preload: k => loadGiant(k).catch(() => {}),
     async enter(z) {
       api.leave(); const my = ++token, kind = z.kind || z.kinds?.[0]; if (!KINDS[kind]) return;
-      if (game.explore) game.explore.lastKind = kind; const gltf = await loadGiant(kind); if (my !== token) return;
+      if (game.explore) game.explore.lastKind = kind;
+      if (game.alone) game.net.round += 1 + Math.floor(Math.random() * 97);   // alone there are no matches to count, so each visit stirs the choice of giant
+      const gltf = await loadGiant(kind); if (my !== token) return;
       api.horizon(null);
       zone = { ...z, centre: z.centre || z.center || [0, 0], radius: z.radius || 18 }; T = 0; both = 0; seen = 0; cur = guest = null; near = 0;
       P.me = fresh(); P.them = fresh();
