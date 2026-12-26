@@ -44,7 +44,7 @@ export function giantClay({ tint = '#ffffff', wet = .25 } = {}) {
       // the animator's hands touched it again between photos
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * .075 * sin( dot( position, vec3( 1.1, .8, 1.3 ) ) + boil * 2.4 ) * sin( dot( position, vec3( -.7, 1.5, .6 ) ) + boil * 1.7 );');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vRest, vRestN; varying mat3 vTurn; uniform sampler2D prints; uniform float boil;
+        varying vec3 vRest, vRestN; varying mat3 vTurn; uniform sampler2D prints; uniform float boil; float glow = 0.;
         vec4 press( vec3 p, vec3 w ) {
           vec3 a = texture2D( prints, p.zy ).xyz, b = texture2D( prints, p.xz + .37 ).xyz, c = texture2D( prints, p.xy + .71 ).xyz;
           vec3 g = vec3( 0., a.y - .502, a.x - .502 ) * w.x + vec3( b.x - .502, 0., b.y - .502 ) * w.y + vec3( c.x - .502, c.y - .502, 0. ) * w.z;
@@ -54,12 +54,20 @@ export function giantClay({ tint = '#ffffff', wet = .25 } = {}) {
         float close = 1. - smoothstep( 5., 26., vViewPosition.z );
         vec4 big = press( vRest * .105 + floor( boil ) * .0008, w3 ), mid = press( vRest * .34, w3 ), fine = close > 0. ? press( vRest * 1.15, w3 ) : vec4( 0., 0., 0., .74 );
         vec3 paint = vColor.rgb * vColor.rgb; float pit = ( big.w * .5 + mid.w * .5 ) / .74;
-        diffuseColor.rgb *= paint * mix( .55, 1.12, clamp( pit * pit, 0., 1.15 ) ) * mix( 1., clamp( fine.w / .74, .55, 1.15 ), close * .6 );`)
+        
+        #ifdef USE_COLOR_ALPHA
+          glow = 1. - vColor.a;                        // eyes are marked in the colour's alpha
+        #endif
+        diffuseColor.a = 1.; diffuseColor.rgb *= paint * mix( .55, 1.12, clamp( pit * pit, 0., 1.15 ) ) * mix( 1., clamp( fine.w / .74, .55, 1.15 ), close * .6 );`)
       .replace('#include <normal_fragment_maps>', 'vec3 dent = big.xyz * 1.25 + mid.xyz * 1.15 + fine.xyz * 1.1 * close; normal = normalize( vTurn * ( rn - ( dent - rn * dot( dent, rn ) ) ) );')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * mix( .72, 1.12, clamp( pit * .8, 0., 1. ) );')
-      .replace('#include <fog_fragment>', `#ifdef USE_FOG
-          float haze = smoothstep( fogNear * .5 + 8., max( fogFar * 1.3, 150. ), vFogDepth ) * .9; gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, haze );
-        #endif`);
+      .replace('#include <fog_fragment>', `float haze = 0.;
+        #ifdef USE_FOG
+          haze = smoothstep( fogNear * .5 + 8., max( fogFar * 1.3, 150. ), vFogDepth ) * .9; gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, haze );
+        #endif
+        // Eyes are lamps: no shading, and the haze only half hides them.
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( vec3( 1., .816, .44 ), gl_FragColor.rgb, haze * .5 ), smoothstep( .35, .8, glow ) );
+        `);
   };
   return m;
 }
