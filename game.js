@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Clock, Rig, ease, buzz } from './juice.js?v=1798244037';
-import { Fighter, loadCharacter } from './fighter.js?v=1798244037';
-import { watchGestures } from './gestures.js?v=1798244037';
-import { Roam } from './roam.js?v=1798244037';
-import { Explore } from './explore.js?v=1798244037';
-import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798244037';
-import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798244037';
+import { Clock, Rig, ease, buzz } from './juice.js?v=1798244209';
+import { Fighter, loadCharacter } from './fighter.js?v=1798244209';
+import { watchGestures } from './gestures.js?v=1798244209';
+import { Roam } from './roam.js?v=1798244209';
+import { Explore } from './explore.js?v=1798244209';
+import { startClay, dress, warm, mudLumps, dripLump, thumb } from './clay.js?v=1798244209';
+import { newMatch, resolve, seeded, draw3, BEATS, TO_WIN } from './rules.js?v=1798244209';
 
 const $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)];
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -447,7 +447,7 @@ async function toRoam({ zone = 'pit', kind = null, fly = true } = {}) {
     $('finder').hidden = true; const trip = explore.travel(zone, net.side === 'host', () => my === gen); await wipe(false); await trip; if (my !== gen) return;
   } else explore.set(zone);
   $('finder').hidden = alone; const place = explore.zone; each('enter', { ...place, kind: place.kinds.includes(kind) ? kind : place.kinds[0] || null });
-  roam = new Roam({ hooks, el: canvas, F, world: explore.place, rig, sfx, net, host: net.side === 'host', buzz, zone, closest: () => crowd?.nearest?.(), onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
+  roam = new Roam({ hooks, el: canvas, F, world: explore.place, rig, sfx, net, host: net.side === 'host', buzz, zone, scatter: alone && !fly, closest: () => crowd?.nearest?.(), onBump: () => { net.send('bump'); bumped(); } }); if (lastMove) roam.remote(lastMove);
   phase = 'roam'; await wipe(false); boom(fly || alone && place.id !== 'pit' ? place.name.toUpperCase() : 'EXPLORE!'); $('alone').hidden = !alone;
   if (nextGo) { const p = nextGo; nextGo = null; return go(p); }          // they bumped or moved on while this phone was still flying
   if (fly) return; status('Drag to walk');
@@ -520,7 +520,7 @@ let online = null, crowd = null, asking = 0;
 async function goOnline() {
   if (online || !window.MudNet?.world) return;
   try {
-    const { createCrowd, clayName } = await import('./crowd.js?v=1798244037'); if (online) return;
+    const { createCrowd, clayName } = await import('./crowd.js?v=1798244209'); if (online) return;
     const name = Math.floor(Math.random() * 1e5), known = { character: Object.keys(CAST), parts: world.parts.list.map(p => p.id), move: Object.keys(LABEL) };
     online = MudNet.world({ character: myCast, parts: looks, name }, { known });
     crowd = createCrowd({ scene, camera, explore, world: online, F, CAST, parts: world.parts, canBump: () => met() && !asking, onBump: p => { asking = clock.t + 3; F.me.squash(-6); sfx.play('hit_light', { power: .6 }); online.bump(p.id); } });
@@ -629,7 +629,7 @@ async function poser() {
 async function boot() {
   startClay();
   for (const m of ['shove', 'grab', 'dodge']) $('move-' + m).firstElementChild.append($('icon-' + m).content.cloneNode(true));
-  let make; try { make = (await import('./world/mudworld.js?v=1798244037')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798244037')).createMudWorld; }
+  let make; try { make = (await import('./world/mudworld.js?v=1798244209')).createMudWorld; } catch { make = (await import('./world/standin.js?v=1798244209')).createMudWorld; }
   world = await make({ scene, renderer, camera, base: 'world/' });
   explore = new Explore({ scene, camera, world, rig, clock, sfx, F, buzz, flash });
   await loadAddons();

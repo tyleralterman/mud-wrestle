@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const SPEED = 1.55, BUMP = 1.05, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Roam {
-  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz, closest, zone = 'pit' }) {
+  constructor({ hooks, el, F, world, rig, sfx, net, host, onBump, buzz, closest, scatter, zone = 'pit' }) {
     Object.assign(this, { hooks, el, F, world, rig, sfx, net, host, onBump, buzz, closest, zone });
     this.stick = null; this.v = { me: 0, them: 0 }; this.hops = 0; this.sent = 0; this.t = 0; this.stepAt = { me: 0, them: 0 }; this.air = { me: 0, them: 0 }; this.gait = {};
     this.far = null; this.off = [];
@@ -16,7 +16,7 @@ export class Roam {
     addEventListener('keydown', this.kd); addEventListener('keyup', this.ku);
     const sp = world.spawns, [cx, cz] = world.centre || [0, 0], i = host ? 0 : 1;
     for (const [w, p] of [['me', sp[i]], ['them', sp[1 - i]]]) {
-      const f = F[w]; f.pos.set(p[0], 0, p[1]); world.walk(f.pos); f.yaw = Math.atan2(cx - p[0], cz - p[1]) + .5; f.pitch = f.roll = f.lift = 0; f.sqGoal = 0; f.play('Idle', { loop: true }); this.gait[w] = false; f.force = true;
+      const f = F[w]; f.pos.set(p[0], 0, p[1]); if (scatter && w === 'me') { const a = Math.random() * 6.283, r = 1.5 + Math.random() * 1.5; f.pos.x += Math.sin(a) * r; f.pos.z += Math.cos(a) * r; } world.walk(f.pos); f.yaw = Math.atan2(cx - p[0], cz - p[1]) + .5; f.pitch = f.roll = f.lift = 0; f.sqGoal = 0; f.play('Idle', { loop: true }); this.gait[w] = false; f.force = true;
     }
     this.alone = !!net.alone; this.camYaw = F.me.yaw; this.near = false;
     world.setMode?.('roam'); this.camera(true); this.brain = { t: 0, yaw: F.them.yaw };

@@ -2,17 +2,17 @@
 // Covers about 17 units round the origin; world/land.js carries on from there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clayMaterial } from './clay.js?v=1798244037';
-import { createParts } from './parts.js?v=1798244037';
-import { createHands } from './hands.js?v=1798244037';
+import { clayMaterial } from './clay.js?v=1798244209';
+import { createParts } from './parts.js?v=1798244209';
+import { createHands } from './hands.js?v=1798244209';
 
 export const NIGHT = { haze: '#22345a', low: '#34507c', high: '#111a38', ground: '#43444f', ground2: '#595a64', mud: '#2c211f', mud2: '#46342d', candle: '#ffb878', moon: '#9db8ff' };
 const step = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, TAU = Math.PI * 2, FPS = 12;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-const file = await new GLTFLoader().loadAsync(new URL('./world.glb?v=1798244037', import.meta.url).href);
+const file = await new GLTFLoader().loadAsync(new URL('./world.glb?v=1798244209', import.meta.url).href);
 const shape = {}; file.scene.traverse(o => { if (o.isMesh) shape[o.name] = o.geometry; });
-const clayTile = new THREE.TextureLoader().load(new URL('./clay.jpg?v=1798244037', import.meta.url).href);
+const clayTile = new THREE.TextureLoader().load(new URL('./clay.jpg?v=1798244209', import.meta.url).href);
 clayTile.wrapS = clayTile.wrapT = THREE.RepeatWrapping;
 
 // Repeatable scatter, the same on both phones.

@@ -1,7 +1,7 @@
 // Other people out in the world: draws whoever is nearby, floats their clay name over them, and notices when you bump into one.
 // Positions come from MudNet.world and are only ever numbers; names and parts are ones the game itself deals out.
 import * as THREE from 'three';
-import { Fighter, loadCharacter } from './fighter.js?v=1798244037';
+import { Fighter, loadCharacter } from './fighter.js?v=1798244209';
 
 const MOST = 4, NEAR = 45, BUMP = 1.1, APART = 2.6, SPEED = 1.55;     // how many are drawn, from how far, when they touch, how far before they can touch again
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = v => Number.isFinite(v);
@@ -21,7 +21,7 @@ export function createCrowd({ scene, camera, explore, world, F, CAST, parts, can
   const gap = p => Math.hypot(p.state.x - F.me.pos.x, p.state.z - F.me.pos.z);
   const real = p => p.state && num(p.state.x) && num(p.state.z) && Object.hasOwn(CAST, p.profile?.character);
   async function add(p) {
-    const one = { id: p.id, f: null, tag: null, v: 0, hop: 0, hops: p.state.h || 0, step: 0, near: false, parts: '', moving: null }; here.set(p.id, one);
+    const one = { id: p.id, f: null, tag: null, v: 0, hop: 0, hops: p.state.h || 0, step: 0, near: gap(p) < APART, parts: '', moving: null }; here.set(p.id, one);
     let g; try { g = await loadCharacter(CAST[p.profile.character]); } catch { here.delete(p.id); return; }
     if (closed || here.get(p.id) !== one) return;                    // they left while the model was loading
     const s = out.get(p.id)?.state || p.state, f = one.f = new Fighter(CAST[p.profile.character], g, 'them');
