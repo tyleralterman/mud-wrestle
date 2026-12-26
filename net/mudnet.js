@@ -555,7 +555,7 @@
       this.hub.open(WORLD + 'all', this.hearSeen, () => this.say(true));
       this.hub.open(WORLD + 'to/' + id, hear((p) => this.letter(p)), () => {});
       this.follow();
-      this.timer = setInterval(() => this.tick(), 100);
+      this.timer = setInterval(() => this.tick(), 50);
       this.onHide = () => { if (document.visibilityState === 'hidden') this.bye(); else this.say(true); };
       this.onLeave = () => this.bye();
       document.addEventListener('visibilitychange', this.onHide);
@@ -636,11 +636,11 @@
     bye() { if (this.hub && this.state) this.body(true).then((b) => this.hub.publish(WORLD + 'all', enc.encode(JSON.stringify(b)))).catch(() => {}); }
     tick() {
       const now = Date.now(), here = this.all.size;
-      this.budget = Math.min(120, this.budget + 25);      // at most about 250 messages a second
+      this.budget = Math.min(120, this.budget + 12.5);     // at most about 250 messages a second
       this.setStatus(this.hub.up ? 'online' : 'connecting');
       // The busier it is, the less often everyone speaks, so the total stays about the same.
       if (now - (this.toldAt || 0) > Math.max(4000, here * 100) * (0.9 + Math.random() * 0.2)) this.say(true);
-      else if (this.changed && now - (this.saidAt || 0) > Math.min(3000, 140 + here * 30)) this.say(false);
+      else if (this.changed && now - (this.saidAt || 0) > Math.min(3000, 120 + Math.max(0, here - 4) * 30)) this.say(false);
       let lost = false;
       for (const [id, p] of this.all) if (now - p.heardAt > Math.max(GONE, here * 300)) { this.all.delete(id); lost = true; }
       if (lost) this.show();
